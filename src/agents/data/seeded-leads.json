@@ -1,0 +1,82 @@
+[
+  {
+    "name": "PayVelo Technologies",
+    "website": "https://payvelo.io",
+    "industry": "FinTech",
+    "location": "London, UK",
+    "employeeCount": 180,
+    "blurb": "PayVelo provides real-time cross-border payment orchestration for mid-market financial institutions. As their enterprise account executive team expands across Europe, they are struggling with manual outreach and slow pipeline generation. Their SDRs spend over 15 hours a week manually researching prospect compliance stacks instead of engaging buyers."
+  },
+  {
+    "name": "CareSync Diagnostics",
+    "website": "https://caresyncdx.com",
+    "industry": "HealthTech",
+    "location": "Boston, MA, USA",
+    "employeeCount": 350,
+    "blurb": "CareSync Diagnostics develops cloud-native patient telemetry and remote diagnostics platforms for regional hospital networks. Their commercial team faces low response rates on cold emails to hospital CIOs and procurement directors. They urgently need automated hyper-personalized messaging and multi-touch cadences to navigate complex clinical buying committees."
+  },
+  {
+    "name": "OmniCart Commerce",
+    "website": "https://omnicarthq.com",
+    "industry": "E-commerce",
+    "location": "Toronto, Canada",
+    "employeeCount": 85,
+    "blurb": "OmniCart offers headless checkout infrastructure and post-purchase upsell widgets for Shopify Plus merchants. With rapid inbound volume from direct-to-consumer brands, their small sales unit is spending too much time on lead qualification and missing out on high-intent tier-1 prospects. They require intelligent qualification workflows and real-time buying signal alerts."
+  },
+  {
+    "name": "AcuityLearn Labs",
+    "website": "https://acuitylearn.ai",
+    "industry": "EdTech",
+    "location": "Austin, TX, USA",
+    "employeeCount": 45,
+    "blurb": "AcuityLearn delivers adaptive corporate upskilling modules and AI-graded credentialing software for distributed workforces. Their founder-led sales motions are hitting a bottleneck as they attempt to scale into enterprise L&D departments. They lack a structured outbound engine and need automated prospect discovery tailored to enterprise talent leaders."
+  },
+  {
+    "name": "FreightPulse Logistics",
+    "website": "https://freightpulse.net",
+    "industry": "Logistics",
+    "location": "Rotterdam, Netherlands",
+    "employeeCount": 1200,
+    "blurb": "FreightPulse operates an automated freight forwarding and carbon-neutral route optimization platform for international shippers. Their commercial division struggles with disparate lead data across global branches and disjointed CRM handoffs. Automated intent scoring and synchronized outreach sequences would allow their regional reps to prioritize high-volume shipping contracts."
+  },
+  {
+    "name": "StrataSpace Intelligence",
+    "website": "https://strataspace.io",
+    "industry": "Real Estate",
+    "location": "Dubai, UAE",
+    "employeeCount": 65,
+    "blurb": "StrataSpace develops asset performance analytics and smart lease management software for commercial property developers and REITs. The business is experiencing severe sales team scaling challenges across the GCC and APAC markets. Their current outbound cadences suffer from generic messaging, leading to low conversion rates among institutional asset managers."
+  },
+  {
+    "name": "TalentBridge Cloud",
+    "website": "https://talentbridgecloud.com",
+    "industry": "HR Tech",
+    "location": "San Francisco, CA, USA",
+    "employeeCount": 420,
+    "blurb": "TalentBridge Cloud offers an enterprise skills-mapping and internal talent mobility marketplace for global technology firms. Despite strong product-market fit, their outbound SDR team is overwhelmed by repetitive manual prospect list building and qualification tasks. They are actively seeking an AI sales automation platform to craft persona-tailored outreach at scale."
+  },
+  {
+    "name": "LexiGuard Solutions",
+    "website": "https://lexiguard.law",
+    "industry": "Legal Tech",
+    "location": "New York, NY, USA",
+    "employeeCount": 140,
+    "blurb": "LexiGuard provides AI-assisted contract review, automated redlining, and compliance audit software for corporate legal counsels. Securing demo meetings with general counsels has been difficult due to ultra-conservative gatekeepers and unoptimized cold outreach. They need precision account-based targeting and automated trigger-based follow-ups to break into Fortune 500 legal teams."
+  },
+  {
+    "name": "VerdantVolt Energy",
+    "website": "https://verdantvolt.de",
+    "industry": "CleanTech",
+    "location": "Berlin, Germany",
+    "employeeCount": 28,
+    "blurb": "VerdantVolt engineers microgrid management systems and predictive battery storage software for municipal utilities and green infrastructure developers. As an early-growth startup, their lean BD team spends excessive time qualifying inbound RFP inquiries and hunting for new utility partners. An intelligent outbound workflow would accelerate their European market penetration."
+  },
+  {
+    "name": "AdSphere Studio",
+    "website": "https://adspherestudio.com",
+    "industry": "MarTech",
+    "location": "Singapore",
+    "employeeCount": 2200,
+    "blurb": "AdSphere Studio is a programmatic omni-channel advertising platform that optimizes dynamic creative delivery for digital marketing agencies. Their global outbound sales pipeline has stagnated due to low response rates on cold email campaigns and inefficient lead routing across regional hubs. They need end-to-end AI sales automation to automate lead enrichment and high-converting follow-ups."
+  }
+]

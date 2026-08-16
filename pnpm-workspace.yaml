@@ -1,0 +1,6 @@
+allowBuilds:
+  esbuild: true
+  protobufjs: true
+  unrs-resolver: true
+  sharp: true
+  '@google/genai': true
