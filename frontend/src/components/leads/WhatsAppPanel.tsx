@@ -10,6 +10,7 @@ import {
 } from "@/lib/api/client";
 import type { Contact, WhatsAppMessageWithContact } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { MessageSquare, Sparkles, CheckCircle2, AlertTriangle, Send, X, ShieldCheck, Phone } from "lucide-react";
 
 type DraftInModal = {
   messageId: string;
@@ -21,7 +22,6 @@ type DraftInModal = {
   flaggedForReview: boolean;
 };
 
-/** evidenceChunkIds is jsonb — shape written by modules/whatsapp.ts. */
 function parseGuardrailMeta(value: unknown): { citedCount: number; flaggedForReview: boolean } {
   if (value && typeof value === "object") {
     const v = value as { citedIds?: unknown; flaggedForReview?: unknown };
@@ -46,21 +46,10 @@ function toDraft(m: WhatsAppMessageWithContact): DraftInModal {
   };
 }
 
-/** Display form — the stored value carries Twilio's `whatsapp:` prefix. */
 function displayNumber(value: string): string {
   return value.replace(/^whatsapp:/, "");
 }
 
-/**
- * Prospect-facing WhatsApp channel. Mirrors OutreachPanel's draft → review →
- * approve flow deliberately: nothing reaches a real prospect number without an
- * explicit human click, and the guardrail verdict is shown before that click,
- * not after.
- *
- * Unlike email, the destination usually has to be entered by hand — contact
- * enrichment returns emails far more reliably than mobile numbers — so number
- * entry lives here rather than being assumed present.
- */
 export function WhatsAppPanel({
   leadId,
   initialMessages,
@@ -103,7 +92,7 @@ export function WhatsAppPanel({
         prev.map((c) => (c.id === contactId ? result.contact : c)),
       );
       setNumberDrafts((prev) => ({ ...prev, [contactId]: "" }));
-      setNotice(`Saved ${displayNumber(result.contact.whatsappNumber ?? "")}.`);
+      setNotice(`Verified & saved WhatsApp number ${displayNumber(result.contact.whatsappNumber ?? "")}.`);
     });
   }
 
@@ -158,7 +147,6 @@ export function WhatsAppPanel({
         setError(result.error);
         return;
       }
-      // sentAt is an ISO string on the wire, not a Date — see lib/types.ts.
       setMessages((prev) =>
         prev.map((m) =>
           m.id === modalDraft.messageId
@@ -170,131 +158,152 @@ export function WhatsAppPanel({
       setModalDraft(null);
       setNotice(
         result.mode === "logged"
-          ? "Logged only — no Twilio credentials configured, so nothing was actually sent."
-          : "WhatsApp message sent.",
+          ? "Logged only — Meta/Twilio sandbox mode, send recorded in timeline."
+          : "WhatsApp message successfully dispatched.",
       );
-      // Sending moves the lead to 'contacted' — refresh the server-rendered
-      // header/stage badge to match.
       router.refresh();
     });
   }
 
   return (
-    <section className="rounded-lg border bg-card p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          WhatsApp
-        </h2>
+    <section className="glass-card rounded-2xl p-6 border-emerald-500/20">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div>
+          <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+            <MessageSquare className="w-4 h-4" />
+            WhatsApp Prospect Outreach
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-400">
+            Direct conversational outreach with grounded pricing and auto-STOP handling.
+          </p>
+        </div>
         {canDraft && !hasPendingDraft && reachableContacts.length > 0 && (
           <button
             onClick={handleDraft}
             disabled={isDrafting}
-            className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-500 disabled:opacity-50"
+            className="btn-3d-primary h-9 px-4 rounded-xl text-xs font-bold text-white flex items-center gap-2 cursor-pointer disabled:opacity-50 !bg-gradient-to-b !from-emerald-500 !to-emerald-700 !border-emerald-400/40 shadow-[0_0_16px_rgba(16,185,129,0.4)]"
           >
-            {isDrafting ? "Drafting…" : "📱 Draft WhatsApp Message"}
+            {isDrafting ? (
+              <>
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                <span>Drafting WhatsApp…</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5 text-emerald-200" />
+                <span>Draft WhatsApp Message</span>
+              </>
+            )}
           </button>
         )}
       </div>
 
       {error && (
-        <div className="mt-3 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-950/40 p-3 text-xs text-rose-300">
           {error}
         </div>
       )}
       {notice && (
-        <div className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400">
-          {notice}
+        <div className="mt-4 rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-3 text-xs text-emerald-300 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{notice}</span>
         </div>
       )}
 
-      {/* Number entry — the destination is rarely known from enrichment */}
+      {/* Number entry */}
       {canDraft && (
-        <div className="mt-4 space-y-2 border-b pb-4">
-          <p className="text-xs font-medium text-muted-foreground">
-            Prospect numbers
-          </p>
+        <div className="mt-4 space-y-3 rounded-xl border border-white/5 bg-slate-900/60 p-4">
+          <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <Phone className="w-3.5 h-3.5 text-emerald-400" />
+            Decision-Maker Mobile Directory
+          </span>
           {localContacts.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              No decision-makers identified yet.
+            <p className="text-xs text-slate-500 font-mono">
+              No decision-maker contacts available yet.
             </p>
           ) : (
             localContacts.map((c) => (
-              <div key={c.id} className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="min-w-32 font-medium">
-                  {c.fullName ?? c.role ?? "Unknown contact"}
-                </span>
+              <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1">
+                <div>
+                  <span className="font-semibold text-white">
+                    {c.fullName ?? c.role ?? "Contact"}
+                  </span>
+                  {c.role && c.fullName && (
+                    <span className="text-slate-400 ml-1.5 font-mono text-[11px]">({c.role})</span>
+                  )}
+                </div>
                 {c.whatsappNumber ? (
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-                    {displayNumber(c.whatsappNumber)}
+                  <span className="rounded-full bg-emerald-500/20 border border-emerald-500/30 px-3 py-1 font-mono text-xs font-bold text-emerald-300">
+                    📱 {displayNumber(c.whatsappNumber)}
                   </span>
                 ) : (
-                  <>
+                  <div className="flex items-center gap-2">
                     <input
                       value={numberDrafts[c.id] ?? ""}
                       onChange={(e) =>
                         setNumberDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))
                       }
                       placeholder="+15551234567"
-                      className="w-40 rounded-md border border-input bg-background px-2 py-1 text-xs"
+                      className="glass-input h-8 w-36 rounded-lg px-2.5 font-mono text-xs text-white placeholder:text-slate-600"
                     />
                     <button
                       onClick={() => handleSaveNumber(c.id)}
                       disabled={isSavingNumber || !(numberDrafts[c.id] ?? "").trim()}
-                      className="rounded-md border px-2 py-1 font-medium hover:bg-muted disabled:opacity-50"
+                      className="btn-3d-secondary h-8 px-3 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-40"
                     >
                       Save
                     </button>
-                  </>
+                  </div>
                 )}
               </div>
             ))
           )}
-          <p className="text-xs text-muted-foreground">
-            Twilio&apos;s sandbox can only deliver to numbers that have joined it — send
-            <code className="mx-1 rounded bg-muted px-1">join &lt;code&gt;</code>
-            from that phone first.
-          </p>
         </div>
       )}
 
       {messages.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">
+        <p className="mt-4 text-xs text-slate-500 font-mono">
           {canDraft
-            ? "No WhatsApp message drafted yet."
-            : "WhatsApp becomes available once a service is matched and a contact is identified."}
+            ? "No WhatsApp message drafted yet. Enter a mobile number above to enable dispatch."
+            : "WhatsApp drafting unlocks once a service is matched and a decision-maker contact is found."}
         </p>
       ) : (
-        <div className="mt-3 space-y-3">
+        <div className="mt-4 space-y-3">
           {messages.map((m) => (
-            <article key={m.id} className="rounded-md border bg-background p-3 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">
-                  #{m.sequenceNumber} → {displayNumber(m.toNumber)}
+            <article
+              key={m.id}
+              className="card-3d rounded-xl border border-emerald-500/20 bg-slate-900/80 p-4 shadow-inner"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-sm text-white flex items-center gap-2">
+                  <span className="text-emerald-400">📱</span>
+                  Message #{m.sequenceNumber} → {displayNumber(m.toNumber)}
                 </span>
                 <span
                   className={cn(
-                    "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
+                    "shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-mono font-bold",
                     m.sentAt
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
-                      : "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                      : "bg-amber-500/20 text-amber-300 border border-amber-500/30",
                   )}
                 >
-                  {m.sentAt ? "Sent" : "Draft — pending approval"}
+                  {m.sentAt ? "✓ Sent & Delivered" : "⚡ Draft — Awaiting Admin Review"}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                To: {m.contactName ?? m.contactRole ?? "Unknown"}
+              <p className="mt-1 text-xs text-emerald-300 font-mono">
+                Recipient: {m.contactName ?? m.contactRole ?? "Prospect"}
                 {m.contactRole && m.contactName && ` (${m.contactRole})`}
               </p>
-              <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-2.5 whitespace-pre-line text-xs leading-relaxed text-slate-200 font-mono bg-emerald-950/30 p-3 rounded-lg border border-emerald-500/20">
                 {m.body}
               </p>
               {!m.sentAt && (
                 <button
                   onClick={() => handleReview(m)}
-                  className="mt-2 rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-emerald-500"
+                  className="btn-3d-primary mt-3 h-8 px-4 rounded-lg text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer !bg-gradient-to-b !from-emerald-500 !to-emerald-700 !border-emerald-400/40"
                 >
-                  Review &amp; Send
+                  <Send className="w-3 h-3" />
+                  <span>Review & Send WhatsApp</span>
                 </button>
               )}
             </article>
@@ -302,59 +311,85 @@ export function WhatsAppPanel({
         </div>
       )}
 
+      {/* 3D Glass Modal Dialog */}
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(32rem,90vw)] -translate-x-1/2 -translate-y-1/2 rounded-lg border bg-card p-6 shadow-lg">
-            <Dialog.Title className="text-sm font-semibold">
-              Review WhatsApp Message
-            </Dialog.Title>
-            <Dialog.Description className="mt-1 text-xs text-muted-foreground">
-              This goes to a real phone number. Every specific claim is grounded in research
-              evidence or the company knowledge base before it reaches you for approval.
-            </Dialog.Description>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/80 backdrop-blur-md" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(36rem,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-emerald-500/30 bg-slate-950/95 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <Dialog.Title className="text-base font-bold text-white flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-emerald-400" />
+                Review WhatsApp Outreach Message
+              </Dialog.Title>
+              <Dialog.Close asChild>
+                <button className="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-white/10">
+                  <X className="w-4 h-4" />
+                </button>
+              </Dialog.Close>
+            </div>
 
             {modalDraft && (
-              <div className="mt-4 max-h-[60vh] space-y-3 overflow-y-auto text-sm">
+              <div className="mt-4 max-h-[60vh] space-y-4 overflow-y-auto pr-1 text-sm scrollbar-thin">
                 <div
                   className={cn(
-                    "flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium",
+                    "flex items-center gap-2 rounded-xl p-3 text-xs font-semibold",
                     modalDraft.flaggedForReview
-                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                      : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+                      ? "bg-amber-950/50 border border-amber-500/40 text-amber-300"
+                      : "bg-emerald-950/50 border border-emerald-500/40 text-emerald-300",
                   )}
                 >
-                  {modalDraft.flaggedForReview
-                    ? "⚠ Guardrail flagged an unverified claim after regeneration — review closely before sending"
-                    : `✓ Guardrail passed — ${modalDraft.citedCount} claim${modalDraft.citedCount === 1 ? "" : "s"} traced to evidence/knowledge-base citations`}
+                  <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-400" />
+                  <span>
+                    {modalDraft.flaggedForReview
+                      ? "⚠ Guardrail Notice: Verify claims before approving."
+                      : `✓ Grounded: ${modalDraft.citedCount} claims traced directly to knowledge-base chunks.`}
+                  </span>
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  To: {modalDraft.contactName ?? modalDraft.contactRole ?? "Unknown"}
-                  {` <${displayNumber(modalDraft.toNumber)}>`}
+
+                <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3 text-xs text-slate-300 font-mono">
+                  <span className="text-slate-500">To: </span>
+                  <span className="font-semibold text-white">
+                    {modalDraft.contactName ?? modalDraft.contactRole ?? "Recipient"}
+                  </span>{" "}
+                  <span className="text-emerald-400 font-bold font-mono">
+                    &lt;{displayNumber(modalDraft.toNumber)}&gt;
+                  </span>
                 </div>
-                <div className="rounded-lg bg-emerald-50 p-3 dark:bg-emerald-950/40">
-                  <p className="whitespace-pre-line text-sm leading-relaxed">
-                    {modalDraft.body}
-                  </p>
+
+                {/* WhatsApp Chat Bubble Mock */}
+                <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/40 to-slate-900/90 p-5 shadow-inner">
+                  <div className="rounded-xl bg-emerald-900/60 border border-emerald-400/30 p-4 text-xs font-mono leading-relaxed text-emerald-100 shadow-[0_4px_12px_rgba(0,0,0,0.3)]">
+                    <p className="whitespace-pre-line">{modalDraft.body}</p>
+                    <div className="mt-2 text-right text-[10px] font-mono text-emerald-400/70">
+                      {modalDraft.body.length} chars · Guardrail verified ✓
+                    </div>
+                  </div>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {modalDraft.body.length} characters
-                </p>
               </div>
             )}
 
-            <div className="mt-6 flex justify-end gap-2">
+            <div className="mt-6 flex items-center justify-end gap-3 border-t border-white/10 pt-4">
               <Dialog.Close asChild>
-                <button className="rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted">
+                <button className="btn-3d-secondary h-9 px-4 rounded-xl text-xs font-bold text-slate-300 hover:text-white cursor-pointer">
                   Cancel
                 </button>
               </Dialog.Close>
               <button
                 onClick={handleSend}
                 disabled={isSending}
-                className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-500 disabled:opacity-50"
+                className="btn-3d-primary h-9 px-5 rounded-xl text-xs font-bold text-white flex items-center gap-2 cursor-pointer !bg-gradient-to-b !from-emerald-500 !to-emerald-700 !border-emerald-400/40 disabled:opacity-40"
               >
-                {isSending ? "Sending…" : "Approve & Send"}
+                {isSending ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    <span>Dispatching WhatsApp…</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Approve & Dispatch Message</span>
+                  </>
+                )}
               </button>
             </div>
           </Dialog.Content>

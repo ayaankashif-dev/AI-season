@@ -72,8 +72,8 @@ export const env = {
   FROM_EMAIL: optional("FROM_EMAIL", "sales@nexaflow.ai"),
 
   /**
-   * Pins the WhatsApp provider: "meta" | "twilio". Empty auto-detects from
-   * whichever credentials are present, preferring Meta.
+   * Pins the WhatsApp provider: "meta" | "twilio" | "openwa". Empty
+   * auto-detects from whichever credentials are present, preferring Meta.
    */
   WHATSAPP_PROVIDER: optional("WHATSAPP_PROVIDER"),
 
@@ -92,6 +92,18 @@ export const env = {
    * reconstruct — see lib/twilio-signature.ts.
    */
   TWILIO_WEBHOOK_URL: optional("TWILIO_WEBHOOK_URL"),
+
+  // Self-hosted OpenWA gateway (github.com/rmyndharis/OpenWA) — sends from a
+  // real WhatsApp account you own instead of a third-party API. Deployed as
+  // its own service (own Chromium + persistent volume); see
+  // services/whatsapp/openwa.ts and backend/.env.example for setup.
+  OPENWA_BASE_URL: optional("OPENWA_BASE_URL"),
+  /** Sent as `X-API-Key`. Use a scoped `operator`-role key, not the master key. */
+  OPENWA_API_KEY: optional("OPENWA_API_KEY"),
+  OPENWA_SESSION_ID: optional("OPENWA_SESSION_ID", "nexaflow"),
+  /** Signs inbound webhooks (X-OpenWA-Signature) — see lib/openwa-signature.ts. */
+  OPENWA_WEBHOOK_SECRET: optional("OPENWA_WEBHOOK_SECRET"),
+  OPENWA_TIMEOUT_MS: Number(optional("OPENWA_TIMEOUT_MS", "15000")),
 
   CAL_COM_API_KEY: optional("CAL_COM_API_KEY"),
   CAL_COM_EVENT_TYPE_ID: optional("CAL_COM_EVENT_TYPE_ID"),
@@ -121,12 +133,20 @@ export const has = {
       process.env.META_WHATSAPP_PHONE_NUMBER_ID &&
         process.env.META_WHATSAPP_ACCESS_TOKEN,
     ),
-  /** True when either WhatsApp provider can actually send. */
+  openwa: () =>
+    Boolean(process.env.OPENWA_BASE_URL && process.env.OPENWA_API_KEY),
+  /**
+   * True when any WhatsApp provider can actually send. Kept as a raw
+   * process.env OR here rather than delegating to
+   * services/whatsapp's activeWhatsAppProvider() — that module imports
+   * {env, has} from this file, so the reverse import would be circular.
+   */
   whatsapp: () =>
     Boolean(
       (process.env.META_WHATSAPP_PHONE_NUMBER_ID &&
         process.env.META_WHATSAPP_ACCESS_TOKEN) ||
-        (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN),
+        (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) ||
+        (process.env.OPENWA_BASE_URL && process.env.OPENWA_API_KEY),
     ),
   calcom: () => Boolean(process.env.CAL_COM_API_KEY),
   apollo: () => Boolean(process.env.APOLLO_API_KEY),

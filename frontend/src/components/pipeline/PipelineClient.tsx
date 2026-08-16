@@ -13,6 +13,7 @@ import type {
   QualificationJobStatus,
 } from "@/lib/types";
 import { KanbanBoard, type KanbanCard } from "./KanbanBoard";
+import { Sparkles, CheckCircle2, AlertTriangle, Search, Cpu } from "lucide-react";
 
 export function PipelineClient({
   initialCards,
@@ -44,11 +45,7 @@ export function PipelineClient({
   // Count potential leads for the qualify button
   const potentialCount = cards.filter((c) => c.stage === "potential").length;
 
-  // Baseline live polling: keeps the board current even for stage changes
-  // triggered elsewhere (simulating a reply, sending outreach, finalizing a
-  // meeting from a lead detail page open in another tab). The job-specific
-  // polling below is faster while a job is active; this just guarantees the
-  // board never goes stale between jobs.
+  // Baseline live polling: keeps the board current
   useEffect(() => {
     const interval = setInterval(refreshLeads, 4000);
     return () => clearInterval(interval);
@@ -131,102 +128,121 @@ export function PipelineClient({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {/* Discovery progress banner */}
       {jobId && discoveryStatus && (
-        <div className="mx-6">
+        <div className="mx-2 sm:mx-0">
           {discoveryStatus.status === "running" && (
-            <div className="flex items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm dark:border-sky-900 dark:bg-sky-950">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-sky-400/30 border-t-sky-500" />
-              <span>
-                Discovering leads…{" "}
-                <span className="font-medium tabular-nums">
-                  {discoveryStatus.leadsFound}
-                </span>{" "}
-                found so far
-                {discoveryStatus.totalCandidates > 0 && (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    / {discoveryStatus.totalCandidates} candidates
-                  </span>
-                )}
+            <div className="flex items-center gap-3.5 rounded-2xl border border-sky-500/30 bg-sky-950/40 p-4 text-sm text-sky-200 backdrop-blur-xl shadow-[0_0_20px_rgba(6,182,212,0.15)]">
+              <span className="relative flex h-5 w-5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-5 w-5 bg-sky-500/30 border border-sky-400 items-center justify-center">
+                  <Search className="w-3 h-3 text-sky-300 animate-spin" />
+                </span>
               </span>
+              <div className="flex-1">
+                <span className="font-semibold text-white">Autonomous Agent Active: </span>
+                <span>
+                  Discovering matching leads…{" "}
+                  <span className="font-mono font-bold text-sky-400">
+                    {discoveryStatus.leadsFound}
+                  </span>{" "}
+                  found so far
+                  {discoveryStatus.totalCandidates > 0 && (
+                    <span className="text-slate-400">
+                      {" "}
+                      / {discoveryStatus.totalCandidates} candidates evaluated
+                    </span>
+                  )}
+                </span>
+              </div>
             </div>
           )}
           {discoveryStatus.status === "completed" && (
-            <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-900 dark:bg-emerald-950">
-              <span>✅</span>
+            <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-950/40 p-4 text-sm text-emerald-200 backdrop-blur-xl shadow-[0_0_20px_rgba(16,185,129,0.15)]">
+              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
               <span>
-                Discovery complete!{" "}
-                <span className="font-medium">
+                <strong className="text-white">Discovery Complete! </strong>
+                <span className="font-mono font-bold text-emerald-400">
                   {discoveryStatus.leadsFound} leads
                 </span>{" "}
-                passed the cheap filter.
+                passed cheap filtering and are queued in the Potential stage.
               </span>
             </div>
           )}
           {discoveryStatus.status === "failed" && (
-            <div className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-              <span>❌</span>
+            <div className="flex items-center gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/40 p-4 text-sm text-rose-200 backdrop-blur-xl">
+              <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
               <span>Discovery failed: {discoveryStatus.error}</span>
             </div>
           )}
         </div>
       )}
 
-      {/* Qualification controls + progress */}
-      <div className="mx-6 flex flex-wrap items-center gap-3">
+      {/* Qualification controls & progress */}
+      <div className="flex flex-wrap items-center gap-4 mx-2 sm:mx-0">
         {potentialCount > 0 && !isPollingQual && (
           <button
             onClick={handleStartQualification}
             disabled={isStartingQual}
-            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow transition-colors hover:bg-indigo-500 disabled:opacity-50"
+            className="btn-3d-primary rounded-xl px-5 py-2.5 text-sm font-semibold text-white flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
           >
             {isStartingQual ? (
-              <span className="flex items-center gap-2">
-                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                Starting…
-              </span>
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                <span>Launching Agent…</span>
+              </>
             ) : (
-              `🔬 Research & Qualify (${potentialCount} leads)`
+              <>
+                <Cpu className="w-4 h-4 text-indigo-200" />
+                <span>Trigger Deep Research & Qualify</span>
+                <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-mono font-bold">
+                  {potentialCount} leads
+                </span>
+              </>
             )}
           </button>
         )}
 
         {isPollingQual && qualStatus && (
-          <div className="flex items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-900 dark:bg-indigo-950">
+          <div className="flex items-center gap-3.5 rounded-2xl border border-indigo-500/30 bg-indigo-950/40 p-4 text-sm text-indigo-200 backdrop-blur-xl shadow-[0_0_20px_rgba(99,102,241,0.2)]">
             {qualStatus.status === "running" && (
               <>
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-400/30 border-t-indigo-500" />
-                <span>
-                  Researching & qualifying…{" "}
-                  <span className="font-medium tabular-nums">
+                <span className="relative flex h-5 w-5 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-5 w-5 bg-indigo-500/30 border border-indigo-400 items-center justify-center">
+                    <Sparkles className="w-3 h-3 text-indigo-300 animate-spin" />
+                  </span>
+                </span>
+                <div>
+                  <span className="font-semibold text-white">Qualification Pipeline Running: </span>
+                  <span className="font-mono font-bold text-indigo-300">
                     {qualStatus.processed}/{qualStatus.total}
                   </span>{" "}
                   processed
                   {qualStatus.qualified > 0 && (
-                    <span className="ml-2 text-emerald-600 dark:text-emerald-400">
+                    <span className="ml-2.5 text-emerald-400 font-mono">
                       ✓ {qualStatus.qualified} qualified
                     </span>
                   )}
                   {qualStatus.notQualified > 0 && (
-                    <span className="ml-2 text-muted-foreground">
+                    <span className="ml-2 text-slate-400 font-mono">
                       ✗ {qualStatus.notQualified} not qualified
                     </span>
                   )}
-                </span>
+                </div>
               </>
             )}
             {qualStatus.status === "completed" && (
               <>
-                <span>✅</span>
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
                 <span>
-                  Qualification complete!{" "}
-                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                  <strong className="text-white">Qualification Completed! </strong>
+                  <span className="font-mono font-bold text-emerald-400">
                     {qualStatus.qualified} qualified
                   </span>
                   {qualStatus.notQualified > 0 && (
-                    <span className="text-muted-foreground">
+                    <span className="text-slate-400">
                       , {qualStatus.notQualified} not qualified
                     </span>
                   )}
@@ -235,7 +251,7 @@ export function PipelineClient({
             )}
             {qualStatus.status === "failed" && (
               <>
-                <span>❌</span>
+                <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
                 <span>Qualification failed: {qualStatus.error}</span>
               </>
             )}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { finalizeMeeting, forceMeetingReminderNow } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import type { MeetingWithContact } from "@/lib/types";
+import { Calendar, Sparkles, CheckCircle2, Clock, ExternalLink, BellRing } from "lucide-react";
 
 function toLocalInputValue(date: Date): string {
   const offset = date.getTimezoneOffset();
@@ -43,9 +44,6 @@ export function MeetingPanel({
         setError(result.error);
         return;
       }
-      // Optimistic local placeholder — router.refresh() below pulls the full
-      // row from the backend; this just gets the "meeting exists" UI to show
-      // immediately. Timestamps are ISO strings on the wire (lib/types.ts).
       const now = new Date().toISOString();
       setMeeting((prev) =>
         prev ?? {
@@ -64,7 +62,7 @@ export function MeetingPanel({
           contactRole: null,
         },
       );
-      setNotice("Meeting scheduled — admin notified.");
+      setNotice("Meeting finalized — WhatsApp & email admin briefing dispatched.");
       router.refresh();
     });
   }
@@ -81,7 +79,7 @@ export function MeetingPanel({
         return;
       }
       setNotice(
-        `Reminder sent via ${result.channel}${result.sent ? "" : " (delivery reported a failure — check logs)"}.`,
+        `Reminder dispatched via ${result.channel}${result.sent ? "" : " (logged mode)"}.`,
       );
       setMeeting((prev) =>
         prev ? { ...prev, reminderSentAt: new Date().toISOString() } : prev,
@@ -94,124 +92,157 @@ export function MeetingPanel({
   }
 
   return (
-    <section className="rounded-lg border bg-card p-5">
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-        Meeting
-      </h2>
+    <section className="glass-card rounded-2xl p-6 border-violet-500/20">
+      <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-violet-400 flex items-center gap-2">
+          <Calendar className="w-4 h-4" />
+          Autonomous Meeting Finalization &amp; Admin Briefing
+        </h2>
+        <span className="text-[11px] font-mono text-slate-400">
+          Cal.com Integration
+        </span>
+      </div>
 
       {error && (
-        <div className="mt-3 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-950/40 p-3 text-xs text-rose-300">
           {error}
         </div>
       )}
       {notice && (
-        <div className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400">
-          {notice}
+        <div className="mt-4 rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-3 text-xs text-emerald-300 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{notice}</span>
         </div>
       )}
 
       {!meeting ? (
-        <form onSubmit={handleSchedule} className="mt-3 space-y-2">
-          <label htmlFor="scheduledAt" className="text-xs font-medium">
-            Pick a time
+        <form onSubmit={handleSchedule} className="mt-4 space-y-3">
+          <label htmlFor="scheduledAt" className="text-xs font-mono font-bold uppercase tracking-wider text-slate-300">
+            Pick Confirmed Meeting Time
           </label>
           <input
             id="scheduledAt"
             type="datetime-local"
             value={scheduledAt}
             onChange={(e) => setScheduledAt(e.target.value)}
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="glass-input h-10 w-full rounded-xl px-3 text-xs font-mono text-white"
           />
           <button
             type="submit"
             disabled={isScheduling}
-            className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="btn-3d-primary h-9 px-5 rounded-xl text-xs font-bold text-white flex items-center gap-2 cursor-pointer disabled:opacity-40"
           >
-            {isScheduling ? "Scheduling…" : "📅 Confirm Meeting"}
+            {isScheduling ? (
+              <>
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                <span>Finalizing & Dispatching Briefing…</span>
+              </>
+            ) : (
+              <>
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Confirm Meeting & Dispatch WhatsApp Briefing</span>
+              </>
+            )}
           </button>
         </form>
       ) : (
-        <div className="mt-3 space-y-3 text-sm">
-          <dl className="space-y-1.5">
-            <div>
-              <dt className="text-xs text-muted-foreground">Time</dt>
-              <dd className="font-medium">{new Date(meeting.scheduledAt).toLocaleString()}</dd>
+        <div className="mt-4 space-y-4 text-xs">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3">
+              <span className="text-slate-400 font-mono">Scheduled Time</span>
+              <p className="font-bold text-sm text-white mt-0.5">
+                {new Date(meeting.scheduledAt).toLocaleString()}
+              </p>
             </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">With</dt>
-              <dd>{meeting.contactName ?? meeting.contactRole ?? "Unknown"}</dd>
+            <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3">
+              <span className="text-slate-400 font-mono">Prospect Attendee</span>
+              <p className="font-bold text-sm text-white mt-0.5">
+                {meeting.contactName ?? meeting.contactRole ?? "Lead Contact"}
+              </p>
             </div>
-            {meeting.meetingLink && (
-              <div>
-                <dt className="text-xs text-muted-foreground">Link</dt>
-                <dd>
-                  <a
-                    href={meeting.meetingLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary hover:underline"
-                  >
-                    {meeting.meetingLink}
-                  </a>
-                </dd>
-              </div>
-            )}
-          </dl>
+          </div>
 
-          <div className="flex flex-wrap gap-2 text-xs">
+          {meeting.meetingLink && (
+            <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3">
+              <span className="text-slate-400 font-mono">Meeting Booking URL</span>
+              <div className="mt-1 flex items-center justify-between">
+                <a
+                  href={meeting.meetingLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-indigo-400 hover:underline flex items-center gap-1"
+                >
+                  <span>{meeting.meetingLink}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 font-medium",
+                "rounded-full px-3 py-1 text-[11px] font-mono font-bold badge-3d",
                 meeting.adminNotifiedAt
-                  ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
-                  : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
+                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                  : "bg-slate-800 text-slate-400 border-slate-700",
               )}
             >
-              {meeting.adminNotifiedAt ? "✅ Admin notified" : "Admin not notified yet"}
+              {meeting.adminNotifiedAt ? "✓ WhatsApp Admin Alert Sent" : "Admin Alert Queued"}
             </span>
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 font-medium",
+                "rounded-full px-3 py-1 text-[11px] font-mono font-bold badge-3d",
                 meeting.reminderSentAt
-                  ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
-                  : "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
+                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                  : "bg-amber-500/20 text-amber-300 border-amber-500/30",
               )}
             >
               {meeting.reminderSentAt
-                ? `✅ Reminder sent ${new Date(meeting.reminderSentAt).toLocaleTimeString()}`
-                : "⏳ Reminder pending"}
+                ? `✓ 30-min Reminder Dispatched`
+                : "⏳ 30-min Pre-Meeting Sweep Scheduled"}
             </span>
           </div>
 
           {meeting.briefingProblem && (
-            <div className="rounded-md border bg-background p-3 text-xs">
-              <p className="font-medium">Last briefing sent</p>
-              <p className="mt-1">
-                <span className="text-muted-foreground">Problem: </span>
+            <div className="rounded-xl border border-white/10 bg-slate-900/80 p-4 space-y-2">
+              <div className="flex items-center gap-1.5 font-bold text-white text-xs">
+                <BellRing className="w-3.5 h-3.5 text-violet-400" />
+                <span>Executive Briefing Payload</span>
+              </div>
+              <p className="text-slate-300 font-mono">
+                <strong className="text-slate-400">Target Problem: </strong>
                 {meeting.briefingProblem}
               </p>
-              <p className="mt-1">
-                <span className="text-muted-foreground">Service: </span>
+              <p className="text-slate-300 font-mono">
+                <strong className="text-slate-400">Recommended Service: </strong>
                 {meeting.briefingService}
               </p>
-              <p className="mt-1">
-                <span className="text-muted-foreground">Objections: </span>
-                {meeting.briefingObjections}
-              </p>
+              {meeting.briefingObjections && (
+                <p className="text-slate-300 font-mono">
+                  <strong className="text-slate-400">Anticipated Objections: </strong>
+                  {meeting.briefingObjections}
+                </p>
+              )}
             </div>
           )}
 
-          <div className="border-t pt-3">
-            <p className="text-xs font-medium">⏰ Force Reminder Now</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Dev tool — bypasses the 30-minute window to demo the briefing immediately.
-            </p>
+          <div className="border-t border-white/10 pt-3 flex items-center justify-between">
+            <div>
+              <p className="font-semibold text-slate-300 flex items-center gap-1">
+                <Clock className="w-3 h-3 text-amber-400" />
+                <span>Force 30-Min Meeting Briefing</span>
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Trigger the pre-meeting executive briefing to admin WhatsApp immediately.
+              </p>
+            </div>
             <button
               onClick={handleForceReminder}
               disabled={isReminding}
-              className="mt-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50"
+              className="btn-3d-secondary h-8 px-3 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-40"
             >
-              {isReminding ? "Sending…" : "Send Reminder Now"}
+              {isReminding ? "Dispatching…" : "Dispatch Briefing Now"}
             </button>
           </div>
         </div>

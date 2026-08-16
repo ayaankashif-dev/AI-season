@@ -1,5 +1,6 @@
 import { env, has } from "@/lib/env";
 import { parseMetaInbound, sendWhatsAppViaMeta } from "./meta";
+import { parseOpenWAInbound, sendWhatsAppViaOpenWA } from "./openwa";
 import { parseTwilioInbound, sendWhatsAppViaTwilio } from "./twilio";
 import { normalizeWhatsAppNumber, type WhatsAppProvider, type WhatsAppSendResult } from "./types";
 
@@ -9,9 +10,12 @@ export type { WhatsAppProvider, WhatsAppSendResult };
 /**
  * Single entry point for WhatsApp, so callers never name a vendor.
  *
- * Meta's Cloud API is the default when both are configured: it's first-party,
- * has no sandbox-join step, and doesn't expire. Twilio stays supported because
- * the sandbox is still the faster path if you already have an account.
+ * Meta's Cloud API is the default when multiple are configured: it's
+ * first-party, has no sandbox-join step, and doesn't expire. Twilio and
+ * OpenWA stay supported as alternatives — Twilio because the sandbox is a
+ * faster path if you already have an account, OpenWA because it sends from a
+ * real WhatsApp account you own instead of a third-party API (own ban risk;
+ * see services/whatsapp/openwa.ts).
  *
  * WHATSAPP_PROVIDER pins the choice explicitly; otherwise whichever provider
  * has credentials wins, and "none" means every send degrades to a logged
@@ -19,10 +23,11 @@ export type { WhatsAppProvider, WhatsAppSendResult };
  */
 export function activeWhatsAppProvider(): WhatsAppProvider {
   const pinned = env.WHATSAPP_PROVIDER.toLowerCase();
-  if (pinned === "meta" || pinned === "twilio") return pinned;
+  if (pinned === "meta" || pinned === "twilio" || pinned === "openwa") return pinned;
 
   if (has.metaWhatsApp()) return "meta";
   if (has.twilio()) return "twilio";
+  if (has.openwa()) return "openwa";
   return "none";
 }
 
@@ -30,9 +35,22 @@ export function sendWhatsApp(opts: {
   to: string;
   body: string;
 }): Promise<WhatsAppSendResult> {
-  return activeWhatsAppProvider() === "twilio"
-    ? sendWhatsAppViaTwilio(opts)
-    : sendWhatsAppViaMeta(opts);
+  const provider = activeWhatsAppProvider();
+  switch (provider) {
+    case "twilio":
+      return sendWhatsAppViaTwilio(opts);
+    case "openwa":
+      return sendWhatsAppViaOpenWA(opts);
+    case "meta":
+      return sendWhatsAppViaMeta(opts);
+    case "none":
+      // No provider configured: Meta's client already returns a logged
+      // no-op in this case, so route here explicitly rather than via a
+      // `default:` — that way TypeScript fails the build if a future fourth
+      // provider is added to the union but not to this switch, instead of
+      // silently sending it through Meta.
+      return sendWhatsAppViaMeta(opts);
+  }
 }
 
 /**
@@ -52,12 +70,16 @@ export function sendAdminWhatsApp(body: string): Promise<WhatsAppSendResult> {
 }
 
 /**
- * Normalizes either provider's inbound webhook body into `{ from, text }`.
- * Both shapes are tried regardless of the configured provider so a stray
- * delivery during a provider switch still routes correctly.
+ * Normalizes any provider's inbound webhook body into `{ from, text }`. All
+ * three shapes are tried regardless of the configured provider so a stray
+ * delivery during a provider switch still routes correctly. OpenWA is tried
+ * first — it's the cheapest discriminator (keys on a top-level `event`
+ * string) and payloads from the other two providers never match it.
  */
 export function parseInboundWhatsApp(
   payload: unknown,
 ): { from: string; text: string } | null {
-  return parseMetaInbound(payload) ?? parseTwilioInbound(payload);
+  return (
+    parseOpenWAInbound(payload) ?? parseMetaInbound(payload) ?? parseTwilioInbound(payload)
+  );
 }

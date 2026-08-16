@@ -1,11 +1,10 @@
 import { getActiveCompany } from "@/lib/api/server";
 import { OnboardingClient } from "./OnboardingClient";
+import { Database, ShieldCheck, Sparkles } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function OnboardingPage() {
-  // The DB may be unreachable (no DATABASE_URL yet) — render the form anyway
-  // rather than failing the whole route.
   let existing: Awaited<ReturnType<typeof getActiveCompany>> | null = null;
   let dbError: string | null = null;
 
@@ -16,20 +15,41 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-6">
-      <h1 className="text-xl font-semibold tracking-tight">Company Knowledge</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Everything the agents claim about what the company offers must trace
-        back to a chunk ingested here.
-      </p>
+    <div className="mx-auto max-w-4xl px-4 sm:px-6 py-8">
+      {/* 3D Glass Hero Header */}
+      <div className="glass-card rounded-2xl p-6 mb-8 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative z-10 flex items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="flex h-2 w-2 rounded-full bg-indigo-400 shadow-[0_0_8px_#818cf8]" />
+              <span className="text-xs font-mono font-semibold uppercase tracking-wider text-indigo-400">
+                RAG Knowledge Ingestion
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-3">
+              Company Knowledge Base
+              <Database className="w-6 h-6 text-indigo-400 drop-shadow-[0_0_10px_rgba(99,102,241,0.5)]" />
+            </h1>
+            <p className="mt-1.5 text-sm text-slate-300 max-w-2xl leading-relaxed">
+              Upload your company dossier or catalog. All downstream agent claims, service recommendations, and outreach statements are grounded directly against ingested chunks.
+            </p>
+          </div>
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-indigo-300">
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <span className="font-mono">Guardrails Active</span>
+          </div>
+        </div>
+      </div>
 
       {dbError && (
-        <p className="mt-4 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-          Database unreachable: {dbError}
-        </p>
+        <div className="mb-6 rounded-xl border border-rose-500/40 bg-rose-950/40 p-4 text-xs text-rose-300 backdrop-blur-xl">
+          <strong className="font-semibold text-white">Database connection notice: </strong>
+          {dbError}
+        </div>
       )}
 
-      <div className="mt-6">
+      <div>
         <OnboardingClient
           existing={
             existing

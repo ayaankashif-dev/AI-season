@@ -9,7 +9,9 @@ import {
 } from "@/modules/whatsapp";
 import { verifyTwilioSignature } from "@/lib/twilio-signature";
 import { verifyMetaSignature } from "@/lib/meta-signature";
+import { verifyOpenWASignature } from "@/lib/openwa-signature";
 import { activeWhatsAppProvider, parseInboundWhatsApp } from "@/services/whatsapp";
+import type { SignatureCheck } from "@/lib/meta-signature";
 
 export const webhooksRouter = Router();
 
@@ -94,7 +96,9 @@ webhooksRouter.get("/whatsapp", (req, res) => {
 });
 
 /**
- * Inbound WhatsApp messages from Twilio (form-encoded: From, Body, MessageSid).
+ * Inbound WhatsApp messages from whichever provider is active: Meta Cloud API
+ * (JSON), Twilio Sandbox (form-encoded: From, Body, MessageSid), or a
+ * self-hosted OpenWA gateway (JSON).
  *
  * A sender is matched to a lead by looking their number up against
  * contacts.whatsapp_number — both sides are stored in the same normalized
@@ -117,10 +121,31 @@ webhooksRouter.post(
 
     try {
       // Each provider signs differently: Twilio HMAC-SHA1s the public URL plus
-      // sorted form fields, Meta HMAC-SHA256s the raw JSON body.
+      // sorted form fields; Meta and OpenWA both HMAC-SHA256 the raw JSON
+      // body, just under different header names and secrets.
+      //
+      // Dispatch is pinned to the CONFIGURED provider, deliberately not to
+      // "whichever signature header is present on this request" — each
+      // verify*Signature function skips verification (returns {ok:true}) when
+      // ITS OWN secret env var is unset. If dispatch instead picked the
+      // verifier by header name, an attacker could send
+      // `X-OpenWA-Signature: anything` while only Meta is configured, get
+      // routed to the (unset-secret) OpenWA verifier, and bypass Meta's real
+      // signature check entirely on a state-mutating public endpoint.
       const provider = activeWhatsAppProvider();
-      const signature =
-        provider === "twilio" ? verifyTwilioSignature(req) : verifyMetaSignature(req);
+      let signature: SignatureCheck;
+      switch (provider) {
+        case "twilio":
+          signature = verifyTwilioSignature(req);
+          break;
+        case "openwa":
+          signature = verifyOpenWASignature(req);
+          break;
+        case "meta":
+        case "none":
+          signature = verifyMetaSignature(req);
+          break;
+      }
       if (!signature.ok) {
         console.warn(`[webhook:whatsapp] rejected (${provider}) — `, signature.reason);
         res.status(403).type("text/xml").send("<Response></Response>");

@@ -16,3 +16,8 @@ next-env.d.ts
 *.log
 npm-debug.log*
 pnpm-debug.log*
+
+# Separate deployable, its own git repo (github.com/rmyndharis/OpenWA) —
+# deployed as its own Railway service, not vendored into this monorepo. See
+# README.md's "WhatsApp setup" -> Option C.
+/OpenWA/

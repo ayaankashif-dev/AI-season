@@ -1,11 +1,14 @@
-/** Shared shapes for the WhatsApp providers (Twilio sandbox, Meta Cloud API). */
+/**
+ * Shared shapes for the WhatsApp providers (Twilio sandbox, Meta Cloud API,
+ * self-hosted OpenWA gateway).
+ */
 
-export type WhatsAppProvider = "meta" | "twilio" | "none";
+export type WhatsAppProvider = "meta" | "twilio" | "openwa" | "none";
 
 export type WhatsAppSendResult = {
   ok: boolean;
   mode: "sent" | "logged";
-  /** Provider message id — Twilio SID, or Meta's wamid. */
+  /** Provider message id — Twilio SID, Meta's wamid, or OpenWA's messageId. */
   sid?: string;
   error?: string;
 };

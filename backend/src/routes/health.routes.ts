@@ -41,19 +41,20 @@ healthRouter.get(
         resend: has.resend(),
         twilio: has.twilio(),
         metaWhatsApp: has.metaWhatsApp(),
-        // Which provider sends: "meta", "twilio", or "none" (logged no-op).
+        openwa: has.openwa(),
+        // Which provider sends: "meta", "twilio", "openwa", or "none" (logged no-op).
         whatsappProvider: activeWhatsAppProvider(),
         // Can't verify from the server that the recipient is reachable — only
         // that a number is configured. Meta additionally requires the number
         // to be a registered test recipient AND the 24h window to be open;
-        // Twilio requires the sandbox join. Send a real test alert to confirm.
+        // Twilio requires the sandbox join; OpenWA requires its session to be
+        // `ready` (see GET /api/whatsapp/gateway-status). Send a real test
+        // alert to confirm.
         adminWhatsAppNumberConfigured: Boolean(process.env.ADMIN_WHATSAPP_NUMBER),
         // False means the public inbound WhatsApp webhook accepts unsigned
-        // POSTs — see lib/meta-signature.ts and lib/twilio-signature.ts.
-        whatsappInboundSignatureVerified:
-          activeWhatsAppProvider() === "twilio"
-            ? Boolean(process.env.TWILIO_AUTH_TOKEN)
-            : Boolean(process.env.META_APP_SECRET),
+        // POSTs — see lib/meta-signature.ts, lib/twilio-signature.ts, and
+        // lib/openwa-signature.ts.
+        whatsappInboundSignatureVerified: whatsappSignatureVerified(),
         calcom: has.calcom(),
       },
       auth: {
@@ -64,3 +65,15 @@ healthRouter.get(
     });
   }),
 );
+
+function whatsappSignatureVerified(): boolean {
+  switch (activeWhatsAppProvider()) {
+    case "twilio":
+      return Boolean(process.env.TWILIO_AUTH_TOKEN);
+    case "openwa":
+      return Boolean(process.env.OPENWA_WEBHOOK_SECRET);
+    case "meta":
+    case "none":
+      return Boolean(process.env.META_APP_SECRET);
+  }
+}

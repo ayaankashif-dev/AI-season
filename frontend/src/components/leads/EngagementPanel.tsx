@@ -2,11 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ingestInboundResponse } from "@/lib/api/client";
-import { forceFollowUpNow } from "@/lib/api/client";
+import { ingestInboundResponse, forceFollowUpNow } from "@/lib/api/client";
 import { needsAdminReview, CATEGORY_LABELS } from "@/lib/response-categories";
 import { cn } from "@/lib/utils";
 import type { LeadResponse } from "@/lib/types";
+import { MessageSquare, Sparkles, AlertTriangle, FastForward, CheckCircle2 } from "lucide-react";
 
 export function EngagementPanel({
   leadId,
@@ -39,8 +39,6 @@ export function EngagementPanel({
       }
       setResponses((prev) => [result.response, ...prev]);
       setReplyText("");
-      // Classification can move the lead's stage — pull the page's server data
-      // again so the header badge and panels agree with the board.
       router.refresh();
     });
   }
@@ -57,59 +55,76 @@ export function EngagementPanel({
       }
       setFollowUpMessage(
         result.mode === "logged"
-          ? "Follow-up drafted and logged (no RESEND_API_KEY configured — not actually sent)."
-          : "Follow-up sent.",
+          ? "Follow-up drafted and logged in timeline (dev mode)."
+          : "Follow-up sequence #2 sent successfully.",
       );
     });
   }
 
   return (
-    <section className="rounded-lg border bg-card p-5">
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-        Engagement &amp; Dev Tools
-      </h2>
+    <section className="glass-card rounded-2xl p-6">
+      <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+          <MessageSquare className="w-4 h-4" />
+          Conversational Engagement &amp; AI Response Engine
+        </h2>
+        <span className="text-[11px] font-mono text-slate-400">
+          8 Classified Intents
+        </span>
+      </div>
 
       {error && (
-        <div className="mt-3 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-950/40 p-3 text-xs text-rose-300">
           {error}
         </div>
       )}
       {followUpMessage && (
-        <div className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400">
-          {followUpMessage}
+        <div className="mt-4 rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-3 text-xs text-emerald-300 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{followUpMessage}</span>
         </div>
       )}
 
       {/* Responses timeline */}
       <div className="mt-4">
-        <h3 className="text-xs font-medium text-muted-foreground">
-          Responses ({responses.length})
+        <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">
+          Inbound Prospect Replies ({responses.length})
         </h3>
         {responses.length === 0 ? (
-          <p className="mt-2 text-xs text-muted-foreground">No replies logged yet.</p>
+          <p className="mt-2 text-xs text-slate-500 font-mono">
+            No prospect replies received yet. Use the simulator below to test intent classification.
+          </p>
         ) : (
-          <div className="mt-2 space-y-2">
+          <div className="mt-3 space-y-3">
             {responses.map((r) => (
-              <article key={r.id} className="rounded-md border bg-background p-3 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  {r.category && (
-                    <span className="rounded-full bg-muted px-2 py-0.5 font-medium">
-                      {CATEGORY_LABELS[r.category]}
-                    </span>
-                  )}
-                  {r.category && needsAdminReview(r.category) && (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                      Needs Review
-                    </span>
-                  )}
-                  <span className="text-muted-foreground">
-                    {r.channel === "whatsapp" ? "📱" : "✉️"} {r.receivedAt ? new Date(r.receivedAt).toLocaleString() : ""}
+              <article
+                key={r.id}
+                className="card-3d rounded-xl border border-white/10 bg-slate-900/80 p-4 shadow-inner"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {r.category && (
+                      <span className="rounded-full bg-indigo-500/20 border border-indigo-500/30 px-2.5 py-0.5 text-[11px] font-mono font-bold text-indigo-300">
+                        {CATEGORY_LABELS[r.category]}
+                      </span>
+                    )}
+                    {r.category && needsAdminReview(r.category) && (
+                      <span className="rounded-full bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-mono font-bold text-amber-300">
+                        ⚡ Needs Admin Review
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[11px] font-mono text-slate-400">
+                    {r.channel === "whatsapp" ? "📱 WhatsApp" : "✉️ Email"} ·{" "}
+                    {r.receivedAt ? new Date(r.receivedAt).toLocaleTimeString() : ""}
                   </span>
                 </div>
-                <p className="mt-2 whitespace-pre-line text-muted-foreground">{r.rawText}</p>
+                <p className="mt-2.5 whitespace-pre-line text-xs text-slate-200 font-mono bg-slate-950/60 p-3 rounded-lg border border-white/5">
+                  &ldquo;{r.rawText}&rdquo;
+                </p>
                 {r.nextAction && (
-                  <p className="mt-2 border-t pt-2 text-foreground">
-                    <span className="font-medium">Next: </span>
+                  <p className="mt-2.5 border-t border-white/5 pt-2 text-xs font-mono text-emerald-300">
+                    <strong className="text-white">Autonomous Next Step: </strong>
                     {r.nextAction}
                   </p>
                 )}
@@ -120,18 +135,19 @@ export function EngagementPanel({
       </div>
 
       {/* Simulate Reply */}
-      <form onSubmit={handleSimulateReply} className="mt-5 space-y-2 border-t pt-4">
+      <form onSubmit={handleSimulateReply} className="mt-6 space-y-3 border-t border-white/10 pt-5">
         <div className="flex items-center justify-between">
-          <label htmlFor="simulate-reply" className="text-xs font-medium">
-            🧪 Simulate Reply
+          <label htmlFor="simulate-reply" className="text-xs font-mono font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+            Simulate Inbound Prospect Reply
           </label>
           <select
             value={channel}
             onChange={(e) => setChannel(e.target.value as "email" | "whatsapp")}
-            className="rounded-md border border-input bg-background px-2 py-1 text-xs"
+            className="glass-input h-8 rounded-lg px-2.5 text-xs text-slate-200 font-mono"
           >
-            <option value="email">Email</option>
-            <option value="whatsapp">WhatsApp</option>
+            <option value="email" className="bg-slate-900">Email Channel</option>
+            <option value="whatsapp" className="bg-slate-900">WhatsApp Channel</option>
           </select>
         </div>
         <textarea
@@ -139,35 +155,49 @@ export function EngagementPanel({
           rows={3}
           value={replyText}
           onChange={(e) => setReplyText(e.target.value)}
-          placeholder="Paste or type a reply to see it classified and moved on the pipeline board…"
-          className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          placeholder="e.g. 'Sounds interesting, can we book a demo this Thursday afternoon?' or 'What is your pricing model?'"
+          className="glass-input w-full rounded-xl p-3 text-xs leading-relaxed text-slate-200 placeholder:text-slate-600 font-mono"
         />
         <button
           type="submit"
           disabled={isClassifying || !replyText.trim()}
-          className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          className="btn-3d-primary h-9 px-4 rounded-xl text-xs font-bold text-white flex items-center gap-2 cursor-pointer disabled:opacity-40"
         >
-          {isClassifying ? "Classifying…" : "Classify & Log Reply"}
+          {isClassifying ? (
+            <>
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+              <span>Gemini Classifying Intent…</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Trigger Intent Classifier & Advance Stage</span>
+            </>
+          )}
         </button>
       </form>
 
       {/* Dev: force follow-up */}
       {stage === "contacted" && (
-        <div className="mt-4 border-t pt-4">
-          <p className="text-xs font-medium">⏩ Force Follow-Up Now</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Bypasses the 3-day wait for this lead only — the real cron sweep still enforces it
-            for everyone else.
-          </p>
-          <button
-            onClick={handleForceFollowUp}
-            disabled={isForcingFollowUp}
-            className={cn(
-              "mt-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
-            )}
-          >
-            {isForcingFollowUp ? "Sending…" : "Send Follow-Up Now"}
-          </button>
+        <div className="mt-5 border-t border-white/10 pt-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-mono font-bold text-amber-300 flex items-center gap-1.5">
+                <FastForward className="w-3.5 h-3.5" />
+                Force 3-Day Silence Follow-Up Sweep
+              </p>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Bypasses the 3-day quiet period timer to test Sequence #2 outreach dispatch immediately.
+              </p>
+            </div>
+            <button
+              onClick={handleForceFollowUp}
+              disabled={isForcingFollowUp}
+              className="btn-3d-secondary h-8 px-3 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-40"
+            >
+              {isForcingFollowUp ? "Dispatching…" : "Send Follow-Up #2"}
+            </button>
+          </div>
         </div>
       )}
     </section>

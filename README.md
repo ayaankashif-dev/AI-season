@@ -135,17 +135,27 @@ authenticates callers by service token.
 
 ## WhatsApp setup
 
-Two interchangeable providers behind one interface
+Three interchangeable providers behind one interface
 (`src/services/whatsapp/index.ts`). `WHATSAPP_PROVIDER` pins the choice;
 leaving it empty auto-detects from whichever credentials exist, preferring
-Meta. With neither configured, sends become logged no-ops and admin alerts
-fall back to email — set `ADMIN_EMAIL` so that path works.
+Meta, then Twilio, then OpenWA. With none configured, sends become logged
+no-ops and admin alerts fall back to email — set `ADMIN_EMAIL` so that path
+works.
 
-Only unofficial libraries (Baileys, open-wa, venom, whatsapp-web.js) are
-deliberately unsupported. They drive a logged-in WhatsApp Web session, which
-violates WhatsApp's ToS and gets the underlying number banned — and the number
-in question is a personal account. PRD line 270 already evaluated and rejected
-them as "too fragile to demo reliably"; that assessment still holds.
+| | Meta Cloud API | Twilio Sandbox | OpenWA |
+|---|---|---|---|
+| Sends from | Meta's number | Twilio's sandbox number | **your own WhatsApp account** |
+| Extra infra | none | none | second Railway service + volume |
+| Ban risk | none (official API) | none (official API) | **real** — unofficial automation |
+| Setup time | ~10 min | ~5 min | ~30 min + QR scan |
+
+PRD line 270 evaluated unofficial WhatsApp-Web-session libraries (Baileys,
+open-wa, venom, whatsapp-web.js) and rejected them as "too fragile to demo
+reliably." **Option C below uses exactly that category of library** — it's
+included because you asked for it specifically, with the ban-risk tradeoff
+made explicit rather than hidden. Options A and B remain the lower-risk
+default; reach for C only when sending from a real WhatsApp account you own
+matters more than avoiding that risk.
 
 ### Option A — Meta WhatsApp Cloud API (recommended)
 
@@ -189,11 +199,86 @@ because Twilio's API reports success even though nothing arrives:
 Every prospect number you message needs its own join, so in a demo the
 "prospect" is a second phone you control.
 
+### Option C — OpenWA (self-hosted, your own WhatsApp account)
+
+[github.com/rmyndharis/OpenWA](https://github.com/rmyndharis/OpenWA) — a
+self-hosted WhatsApp API gateway (NestJS, MIT licensed). Not an npm package
+this repo imports; it's a **separate deployed service** with its own
+Chromium and a persistent WhatsApp session, which is why it's a second
+Railway service rather than a file in `backend/src/services/whatsapp/`. This
+backend talks to it over plain `fetch`, the same shape as the Meta client.
+
+**Read this before anything else:** OpenWA drives a real, logged-in WhatsApp
+Web session. WhatsApp's anti-abuse systems can restrict or ban a number doing
+this — it's a non-zero, real risk, not a hypothetical. Use a number you're
+prepared to lose, not your everyday personal one. Leave the gateway's own
+send-pacing / warm-up enabled rather than disabling it for a faster demo —
+the default cold-start cap (5 messages on day one) is that safety mechanism
+working, not a bug; a batch send will hit `429 SEND_PACING_LIMITED` until the
+number is warmed up.
+
+**Deploy the gateway (separate Railway service, not this repo's `backend/`):**
+
+1. Fork `rmyndharis/OpenWA` on GitHub — deploy from your fork, not upstream
+   directly, so an unrelated push there can't auto-redeploy your live
+   session.
+2. New Railway service from the fork. Dockerfile builder (the repo's own
+   Dockerfile handles Chromium), healthcheck `/api/health/ready`,
+   `numReplicas: 1` (mandatory — the Chromium session profile is
+   single-writer), ≥1 GB memory.
+3. **Mount a volume at `/app/data`.** It holds the WhatsApp session (so a
+   redeploy doesn't force re-scanning the QR code) and the SQLite DB that
+   stores API keys and registered webhooks. Losing it means re-pairing and
+   re-registering the webhook from scratch — back it up.
+4. Env on the gateway: `API_MASTER_KEY` (a strong secret — becomes the seed
+   admin key), `AUTO_START_SESSIONS=true` (**critical**; default is `false`,
+   meaning the session won't resume after a redeploy without it),
+   `ENGINE_TYPE=whatsapp-web.js` (lower ban risk than the Baileys
+   alternative), `RESOLVE_LID_TO_PHONE=true` (without this, replies from
+   WhatsApp's newer privacy-id senders are silently dropped),
+   `SEND_PACING_ENABLED=true`.
+
+**Pair the WhatsApp account (one-time, needs your phone in hand):**
+
+1. Open the gateway's own dashboard at its root URL and sign in with
+   `API_MASTER_KEY`.
+2. Create a session named to match `OPENWA_SESSION_ID` (default `nexaflow`),
+   then start it.
+3. Scan the QR code shown in the dashboard from the dedicated phone: WhatsApp
+   → Settings → Linked devices → Link a device. Wait for the session status
+   to reach `ready`.
+4. Mint a scoped API key: `POST /api/auth/api-keys` with role `operator` and
+   `allowedSessions: ["nexaflow"]` — a scoped key, not the master key, is
+   what goes in `OPENWA_API_KEY`, so a leaked backend credential can't touch
+   other sessions or mint further keys.
+5. Register the inbound webhook:
+   ```
+   POST /api/sessions/nexaflow/webhooks
+   { "url": "https://<backend>/api/webhooks/whatsapp",
+     "events": ["message.received"],
+     "secret": "<a generated secret>",
+     "filters": { "conditions": [{ "field": "isGroup", "operator": "equals", "value": false }] } }
+   ```
+   The `secret` is write-only and can't be read back from the gateway later —
+   put the same value in `OPENWA_WEBHOOK_SECRET` the moment you set it.
+
+**Configure this backend:** fill in `OPENWA_BASE_URL`, `OPENWA_API_KEY`,
+`OPENWA_SESSION_ID`, `OPENWA_WEBHOOK_SECRET` per `.env.example`, and either
+set `WHATSAPP_PROVIDER=openwa` or leave both Meta and Twilio unconfigured so
+auto-detection picks it up.
+
+`GET /api/whatsapp/gateway-status` (token-guarded) proxies the gateway's own
+session state — useful because an OpenWA send can start failing for reasons
+invisible to this backend (phone offline, device unlinked, WhatsApp
+restricted the account); today the only symptom otherwise would be sends
+returning a generic "session not ready" error.
+
 ## WhatsApp prospect outreach
 
 A second, separate channel from the admin alerts above: it messages the
-*prospect*, not you. It reuses the same Twilio credentials — nothing extra to
-configure for sending.
+*prospect*, not you. It goes through whichever provider `WHATSAPP_PROVIDER`
+resolves to (`src/services/whatsapp/index.ts`) — nothing extra to configure
+for sending beyond the provider setup above.
 
 **Sending.** On a lead detail page, the WhatsApp panel lists the decision-makers
 found for that lead. Contact enrichment almost never returns mobile numbers, so
@@ -203,24 +288,28 @@ grounded-claims guardrail as email, in a WhatsApp register: under ~500
 characters, one question, booking link and a `Reply STOP` line appended at send
 time. Nothing is sent without that approval click.
 
-The sandbox constraint applies to the prospect's phone too — a number that
-hasn't sent `join <code>` to the sandbox will never receive anything, even
-though Twilio reports success. For a demo, use a second phone you control.
-With no Twilio credentials at all, sends are logged instead and the panel says
-so.
+Per-provider reachability constraints still apply to the *prospect's* phone,
+not just the admin's: Meta's 24-hour window, Twilio's sandbox join, or —
+for OpenWA — nothing extra, since it's a real WhatsApp account messaging
+another real number, but subject to the gateway's own send-pacing limits.
+With no provider configured at all, sends are logged instead and the panel
+says so.
 
-**Receiving.** Point the sandbox's *"WHEN A MESSAGE COMES IN"* webhook at
-`POST <backend>/api/webhooks/whatsapp` (Twilio Console → Messaging → Try it out
-→ Send a WhatsApp message → Sandbox settings). Inbound messages are matched to
-a lead by sender number, then run through the same classifier and stage mapping
-email replies use — they show up in the engagement timeline with a 📱.
-A bare `STOP` short-circuits classification and moves the lead to
+**Receiving.** Point the active provider's inbound webhook at
+`POST <backend>/api/webhooks/whatsapp` — see the per-provider setup steps
+above (Meta's Callback URL, Twilio's sandbox "WHEN A MESSAGE COMES IN", or
+OpenWA's `POST /api/sessions/{id}/webhooks`). Inbound messages are matched to
+a lead by sender number, then run through the same classifier and stage
+mapping email replies use — they show up in the engagement timeline with a
+📱. A bare `STOP` short-circuits classification and moves the lead to
 `do_not_contact`, which blocks the follow-up cron and both send paths.
 
-Requests are rejected unless `X-Twilio-Signature` validates against
-`TWILIO_AUTH_TOKEN`. With no token configured the endpoint accepts unsigned
-POSTs and logs a warning on every request — `GET /health` reports this as
-`whatsappInboundSignatureVerified: false`.
+Requests are rejected unless the active provider's signature validates:
+Meta's `X-Hub-Signature-256` against `META_APP_SECRET`, Twilio's
+`X-Twilio-Signature` against `TWILIO_AUTH_TOKEN`, or OpenWA's
+`X-OpenWA-Signature` against `OPENWA_WEBHOOK_SECRET`. With that secret unset
+the endpoint accepts unsigned POSTs and logs a warning on every request —
+`GET /health` reports this as `whatsappInboundSignatureVerified: false`.
 
 ## Health checks
 
@@ -251,7 +340,7 @@ Backend (Railway):
 | `/api/cron/meeting-reminder`         | `CRON_SECRET` | 5-minute 30-min-before reminder sweep    |
 | `/api/inngest`                       | Inngest sig   | Durable job endpoint                     |
 | `/api/webhooks/email-inbound`        | provider      | Resend inbound reply webhook             |
-| `/api/webhooks/whatsapp`             | Twilio sig    | WhatsApp verification + inbound messages |
+| `/api/webhooks/whatsapp`             | provider sig  | WhatsApp verification + inbound messages |
 
 Frontend (Vercel):
 

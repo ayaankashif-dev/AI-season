@@ -15,23 +15,70 @@ import { MeetingPanel } from "@/components/leads/MeetingPanel";
 import { Timeline } from "@/components/leads/Timeline";
 import { cn } from "@/lib/utils";
 import { STAGE_BY_ID } from "@/lib/pipeline-stages";
+import {
+  ArrowLeft,
+  Globe,
+  Building2,
+  Users,
+  Sparkles,
+  ShieldCheck,
+  CheckCircle2,
+  AlertCircle,
+  ExternalLink,
+  Target,
+} from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-function scoreColor(score: number) {
-  if (score >= 80) return "text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950 dark:border-emerald-800";
-  if (score >= 60) return "text-sky-600 bg-sky-50 border-sky-200 dark:text-sky-400 dark:bg-sky-950 dark:border-sky-800";
-  if (score >= 40) return "text-amber-600 bg-amber-50 border-amber-200 dark:text-amber-400 dark:bg-amber-950 dark:border-amber-800";
-  return "text-rose-600 bg-rose-50 border-rose-200 dark:text-rose-400 dark:bg-rose-950 dark:border-rose-800";
+function scoreStyle(score: number) {
+  if (score >= 80) {
+    return {
+      text: "text-emerald-400",
+      border: "border-emerald-500/40",
+      bg: "bg-emerald-950/50",
+      glow: "shadow-[0_0_24px_rgba(16,185,129,0.3)]",
+      label: "Highly Qualified",
+    };
+  }
+  if (score >= 60) {
+    return {
+      text: "text-sky-400",
+      border: "border-sky-500/40",
+      bg: "bg-sky-950/50",
+      glow: "shadow-[0_0_24px_rgba(6,182,212,0.3)]",
+      label: "Qualified Match",
+    };
+  }
+  if (score >= 40) {
+    return {
+      text: "text-amber-400",
+      border: "border-amber-500/40",
+      bg: "bg-amber-950/50",
+      glow: "shadow-[0_0_24px_rgba(245,158,11,0.3)]",
+      label: "Borderline Fit",
+    };
+  }
+  return {
+    text: "text-rose-400",
+    border: "border-rose-500/40",
+    bg: "bg-rose-950/50",
+    glow: "shadow-[0_0_24px_rgba(244,63,94,0.3)]",
+    label: "Below Threshold",
+  };
 }
 
 function sourceTypeLabel(type: string | null) {
   switch (type) {
-    case "website": return "🌐 Website";
-    case "news": return "📰 News";
-    case "tech_signal": return "⚡ Tech Signal";
-    case "funding": return "💰 Funding";
-    default: return "📄 Other";
+    case "website":
+      return "🌐 Live Website Scrape";
+    case "news":
+      return "📰 Recent Press & News";
+    case "tech_signal":
+      return "⚡ Technology Stack Signal";
+    case "funding":
+      return "💰 Funding & Growth Event";
+    default:
+      return "📄 Intelligence Signal";
   }
 }
 
@@ -50,176 +97,197 @@ export default async function LeadDetailPage({
   const meeting = await getMeetingForLead(lead.id);
   const timelineEvents = await getTimelineForLead(lead.id);
   const stageConfig = STAGE_BY_ID.get(lead.stage);
+  const scoreConfig = lead.qualificationScore !== null ? scoreStyle(lead.qualificationScore) : null;
 
   return (
-    <div className="px-6 py-6">
-      {/* Breadcrumb */}
-      <nav className="mb-4 text-sm text-muted-foreground">
-        <Link href="/pipeline" className="hover:text-foreground hover:underline">
-          ← Pipeline
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 space-y-8">
+      {/* Breadcrumb navigation */}
+      <nav>
+        <Link
+          href="/pipeline"
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-slate-900/60 px-3.5 py-1.5 text-xs font-semibold text-slate-300 transition-all hover:bg-white/10 hover:text-white hover:border-white/20 active:scale-95"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 text-indigo-400" />
+          <span>Back to Sales Pipeline</span>
         </Link>
       </nav>
 
-      {/* Header */}
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {lead.prospectName}
-          </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            {lead.industry && <span>{lead.industry}</span>}
-            {lead.website && (
-              <>
-                <span>·</span>
-                <a
-                  href={lead.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline"
-                >
-                  {lead.website.replace(/^https?:\/\//, "").split("/")[0]}
-                </a>
-              </>
-            )}
-            {stageConfig && (
-              <>
-                <span>·</span>
+      {/* 3D Glass Hero Header Card */}
+      <div className="glass-card rounded-2xl p-6 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5 mb-2">
+              {stageConfig && (
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-xs font-medium",
+                    "rounded-full px-3 py-1 text-xs font-mono font-bold badge-3d",
                     stageConfig.badge,
                   )}
                 >
                   {stageConfig.label}
                 </span>
-              </>
-            )}
-          </div>
-        </div>
+              )}
+              {lead.industry && (
+                <span className="rounded-full bg-slate-800/80 border border-white/10 px-2.5 py-0.5 text-xs text-slate-300">
+                  {lead.industry}
+                </span>
+              )}
+              {lead.website && (
+                <a
+                  href={lead.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-0.5 text-xs font-mono text-indigo-300 hover:text-white hover:bg-indigo-500/30 transition-all"
+                >
+                  <Globe className="w-3 h-3 text-indigo-400" />
+                  <span>{lead.website.replace(/^https?:\/\//, "").split("/")[0]}</span>
+                  <ExternalLink className="w-2.5 h-2.5 opacity-70" />
+                </a>
+              )}
+            </div>
 
-        {/* Score badge */}
-        {lead.qualificationScore !== null && (
-          <div
-            className={cn(
-              "flex flex-col items-center rounded-xl border px-5 py-3",
-              scoreColor(lead.qualificationScore),
+            <h1 className="text-3xl font-extrabold tracking-tight text-white flex items-center gap-3">
+              {lead.prospectName}
+            </h1>
+
+            {lead.blurb && (
+              <p className="mt-2 text-sm text-slate-300 max-w-2xl leading-relaxed">
+                {lead.blurb}
+              </p>
             )}
-          >
-            <span className="text-3xl font-bold tabular-nums">
-              {Math.round(lead.qualificationScore)}%
-            </span>
-            <span className="text-xs font-medium">
-              {lead.qualificationScore >= 60 ? "Qualified Lead" : "Below Threshold"}
-            </span>
           </div>
-        )}
+
+          {/* 3D Confidence Score Gauge */}
+          {lead.qualificationScore !== null && scoreConfig && (
+            <div
+              className={cn(
+                "flex flex-col items-center justify-center rounded-2xl border px-6 py-4 backdrop-blur-xl shadow-inner min-w-[150px] card-3d",
+                scoreConfig.border,
+                scoreConfig.bg,
+                scoreConfig.glow,
+              )}
+            >
+              <span className="text-[10px] font-mono uppercase tracking-widest text-slate-400 font-semibold mb-0.5">
+                AI Confidence
+              </span>
+              <span className={cn("text-4xl font-extrabold font-mono tabular-nums", scoreConfig.text)}>
+                {Math.round(lead.qualificationScore)}%
+              </span>
+              <span className={cn("mt-1 text-xs font-semibold", scoreConfig.text)}>
+                {scoreConfig.label}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-3">
-        {/* Left column: Rationale + ICP context */}
+      {/* Main Grid Content */}
+      <div className="grid gap-8 lg:grid-cols-3">
+        {/* Left 2 Columns: Main Actions & Agent Insights */}
         <div className="space-y-6 lg:col-span-2">
-          {/* Full history, rendered from the long-term-memory event log */}
+          {/* Long-Term Memory Event Timeline */}
           <Timeline events={timelineEvents} />
 
-          {/* Qualification rationale */}
+          {/* Qualification Rationale */}
           {lead.qualificationRationale && (
-            <section className="rounded-lg border bg-card p-5">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                Qualification Rationale
+            <section className="glass-card rounded-2xl p-6">
+              <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+                <Sparkles className="w-4 h-4" />
+                Autonomous Qualification Rationale
               </h2>
-              <p className="mt-3 text-sm leading-relaxed">
+              <p className="mt-3 text-sm leading-relaxed text-slate-200">
                 {lead.qualificationRationale}
               </p>
             </section>
           )}
 
-          {/* Matched service */}
+          {/* Matched Service Card */}
           {lead.matchedServiceId && (
-            <section className="rounded-lg border bg-card p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                  Matched Service
+            <section className="glass-card rounded-2xl p-6 border-indigo-500/30">
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  RAG Grounded Recommended Service
                 </h2>
                 {Array.isArray(lead.matchedServiceChunkIds) &&
                   lead.matchedServiceChunkIds.length > 0 && (
-                    <span className="text-xs text-muted-foreground">
-                      {lead.matchedServiceChunkIds.length} cited source
-                      {lead.matchedServiceChunkIds.length === 1 ? "" : "s"}
+                    <span className="rounded-full bg-indigo-500/20 border border-indigo-500/30 px-2 py-0.5 text-[11px] font-mono text-indigo-300 font-bold">
+                      {lead.matchedServiceChunkIds.length} Grounded Citation{lead.matchedServiceChunkIds.length === 1 ? "" : "s"}
                     </span>
                   )}
               </div>
-              <p className="mt-2 text-base font-medium text-primary">
+              <p className="mt-3 text-lg font-bold text-white flex items-center gap-2">
+                <span className="text-indigo-400">⚡</span>
                 {lead.matchedServiceId}
               </p>
               {lead.matchedServiceRationale && (
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                <p className="mt-2 text-xs leading-relaxed text-slate-300 font-mono bg-slate-900/60 p-3 rounded-xl border border-white/5">
                   {lead.matchedServiceRationale}
                 </p>
               )}
             </section>
           )}
 
-          {/* Decision-maker contacts */}
+          {/* Decision-Maker Contacts */}
           {contacts.length > 0 && (
-            <section>
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                Decision Makers ({contacts.length})
+            <section className="glass-card rounded-2xl p-6">
+              <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2 mb-4">
+                <Users className="w-4 h-4 text-purple-400" />
+                Identified Decision Makers ({contacts.length})
               </h2>
-              <div className="mt-3 space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 {contacts.map((c) => (
                   <article
                     key={c.id}
-                    className="flex items-start justify-between gap-3 rounded-lg border bg-card p-4 text-sm"
+                    className="card-3d rounded-xl border border-white/10 bg-slate-900/80 p-4 shadow-inner flex flex-col justify-between"
                   >
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
-                          #{c.relevanceRank}
-                        </span>
-                        <span className="font-medium">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-white text-sm">
                           {c.fullName ?? c.role}
+                        </span>
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-[10px] font-mono font-bold",
+                            c.source === "enriched"
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                              : "bg-slate-800 text-slate-400 border border-slate-700",
+                          )}
+                        >
+                          {c.source === "enriched" ? "Enriched" : "Inferred"}
                         </span>
                       </div>
                       {c.fullName && (
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1 text-xs text-indigo-300 font-medium">
                           {c.role}
                         </p>
                       )}
                       {c.email && (
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1 text-xs text-slate-400 font-mono truncate">
                           {c.email}
                         </p>
                       )}
                     </div>
-                    <span
-                      className={cn(
-                        "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
-                        c.source === "enriched"
-                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
-                          : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
-                      )}
-                      title={
-                        c.source === "enriched"
-                          ? "Verified via contact enrichment"
-                          : "No enrichment match — role-only inferred contact"
-                      }
-                    >
-                      {c.source === "enriched" ? "Enriched" : "Inferred"}
-                    </span>
+                    <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                      <span>Priority Rank</span>
+                      <span className="font-bold text-white">#{c.relevanceRank}</span>
+                    </div>
                   </article>
                 ))}
               </div>
             </section>
           )}
 
-          {/* Outreach: draft, review, and send */}
+          {/* Outreach: Draft, Review & Send Email */}
           <OutreachPanel
             leadId={lead.id}
             initialEmails={outreachEmails}
             canDraft={Boolean(lead.matchedServiceId) && contacts.length > 0}
           />
 
-          {/* Prospect-facing WhatsApp: number entry, draft, review and send */}
+          {/* WhatsApp Outreach */}
           <WhatsAppPanel
             leadId={lead.id}
             initialMessages={whatsappMessages}
@@ -227,46 +295,35 @@ export default async function LeadDetailPage({
             canDraft={Boolean(lead.matchedServiceId) && contacts.length > 0}
           />
 
-          {/* Response classification, simulate reply, and follow-up dev tools */}
+          {/* Engagement & Reply Classifier Simulator */}
           <EngagementPanel
             leadId={lead.id}
             initialResponses={leadResponses}
             stage={lead.stage}
           />
 
-          {/* Meeting scheduling + admin reminder */}
+          {/* Meeting Scheduling */}
           <MeetingPanel leadId={lead.id} stage={lead.stage} initialMeeting={meeting} />
 
-          {/* Not qualified reason (if different from rationale) */}
-          {lead.stage === "not_qualified" && lead.notQualifiedReason && (
-            <section className="rounded-lg border border-rose-200 bg-rose-50 p-5 dark:border-rose-900 dark:bg-rose-950">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-400">
-                Not Qualified — Reason
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-rose-800 dark:text-rose-300">
-                {lead.notQualifiedReason}
-              </p>
-            </section>
-          )}
-
-          {/* Evidence list */}
-          <section>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Research Evidence ({evidence.length})
+          {/* Research Evidence List */}
+          <section className="glass-card rounded-2xl p-6">
+            <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2 mb-4">
+              <Globe className="w-4 h-4 text-sky-400" />
+              Deep Research Evidence Dossier ({evidence.length})
             </h2>
             {evidence.length === 0 ? (
-              <div className="mt-3 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-                No evidence has been gathered yet. Run qualification to trigger deep research.
+              <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-slate-500 font-mono">
+                No deep research evidence gathered yet. Run qualification on the pipeline board to trigger research agents.
               </div>
             ) : (
-              <div className="mt-3 space-y-3">
+              <div className="space-y-3">
                 {evidence.map((e) => (
                   <article
                     key={e.id}
-                    className="rounded-lg border bg-card p-4 text-sm"
+                    className="card-3d rounded-xl border border-white/10 bg-slate-900/70 p-4 shadow-inner"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-medium">
+                    <div className="flex items-start justify-between gap-2 pb-2 border-b border-white/5">
+                      <span className="text-xs font-bold text-white">
                         {sourceTypeLabel(e.sourceType)}
                       </span>
                       {e.sourceUrl && (
@@ -274,13 +331,14 @@ export default async function LeadDetailPage({
                           href={e.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="shrink-0 text-xs text-primary hover:underline"
+                          className="text-xs text-indigo-400 hover:underline flex items-center gap-1 font-mono"
                         >
-                          Source ↗
+                          <span>Source URL</span>
+                          <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
                     </div>
-                    <p className="mt-2 leading-relaxed text-muted-foreground">
+                    <p className="mt-2.5 text-xs leading-relaxed text-slate-300 font-mono">
                       {e.summary}
                     </p>
                   </article>
@@ -288,105 +346,80 @@ export default async function LeadDetailPage({
               </div>
             )}
           </section>
-
-          {/* Cheap filter info */}
-          {lead.cheapFilterReason && (
-            <section className="rounded-lg border bg-card p-5">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                Pre-Filter Result
-              </h2>
-              <div className="mt-3 flex items-center gap-2 text-sm">
-                <span
-                  className={cn(
-                    "rounded-full px-2 py-0.5 text-xs font-medium",
-                    lead.cheapFilterPassed
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400",
-                  )}
-                >
-                  {lead.cheapFilterPassed ? "Passed" : "Failed"}
-                </span>
-                <span className="text-muted-foreground">
-                  {lead.cheapFilterReason}
-                </span>
-              </div>
-            </section>
-          )}
         </div>
 
-        {/* Right sidebar: Lead info + ICP */}
+        {/* Right Sidebar: Lead Meta + Matched ICP Target */}
         <div className="space-y-6">
-          {/* Lead info card */}
-          <section className="rounded-lg border bg-card p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Lead Details
+          {/* Company Meta Card */}
+          <section className="glass-card rounded-2xl p-6">
+            <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2 mb-4">
+              <Building2 className="w-4 h-4 text-sky-400" />
+              Lead Profile Details
             </h2>
-            <dl className="mt-3 space-y-2 text-sm">
-              <div>
-                <dt className="text-muted-foreground">Company</dt>
-                <dd className="font-medium">{lead.prospectName}</dd>
+            <dl className="space-y-3 text-xs">
+              <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3">
+                <dt className="text-slate-400 font-medium">Company Name</dt>
+                <dd className="font-bold text-white text-sm mt-0.5">{lead.prospectName}</dd>
               </div>
               {lead.industry && (
-                <div>
-                  <dt className="text-muted-foreground">Industry</dt>
-                  <dd>{lead.industry}</dd>
+                <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3">
+                  <dt className="text-slate-400 font-medium">Industry</dt>
+                  <dd className="font-semibold text-slate-200 mt-0.5">{lead.industry}</dd>
                 </div>
               )}
               {lead.website && (
-                <div>
-                  <dt className="text-muted-foreground">Website</dt>
-                  <dd>
+                <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3">
+                  <dt className="text-slate-400 font-medium">Website</dt>
+                  <dd className="mt-0.5">
                     <a
                       href={lead.website}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-primary hover:underline"
+                      className="text-indigo-400 font-mono hover:underline flex items-center gap-1"
                     >
-                      {lead.website}
+                      <span>{lead.website}</span>
+                      <ExternalLink className="w-3 h-3" />
                     </a>
                   </dd>
-                </div>
-              )}
-              {lead.blurb && (
-                <div>
-                  <dt className="text-muted-foreground">Description</dt>
-                  <dd className="text-xs leading-relaxed">{lead.blurb}</dd>
                 </div>
               )}
             </dl>
           </section>
 
-          {/* ICP context */}
+          {/* Matched ICP Target Card */}
           {icp && (
-            <section className="rounded-lg border bg-card p-5">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                Matched ICP
+            <section className="glass-card rounded-2xl p-6 border-sky-500/20">
+              <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-sky-400 flex items-center gap-2 mb-4">
+                <Target className="w-4 h-4" />
+                Originating ICP Target
               </h2>
-              <dl className="mt-3 space-y-2 text-sm">
+              <dl className="space-y-3 text-xs">
                 {icp.industry && (
-                  <div>
-                    <dt className="text-muted-foreground">Industry</dt>
-                    <dd>{icp.industry}</dd>
+                  <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3">
+                    <dt className="text-slate-400 font-medium">Target Industry</dt>
+                    <dd className="font-semibold text-slate-200 mt-0.5">{icp.industry}</dd>
                   </div>
                 )}
                 {icp.location && (
-                  <div>
-                    <dt className="text-muted-foreground">Location</dt>
-                    <dd>{icp.location}</dd>
+                  <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3">
+                    <dt className="text-slate-400 font-medium">Target Location</dt>
+                    <dd className="font-semibold text-slate-200 mt-0.5">{icp.location}</dd>
                   </div>
                 )}
                 {(icp.companySizeMin || icp.companySizeMax) && (
-                  <div>
-                    <dt className="text-muted-foreground">Company Size</dt>
-                    <dd>
-                      {icp.companySizeMin ?? "?"} – {icp.companySizeMax ?? "?"} employees
+                  <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3">
+                    <dt className="text-slate-400 font-medium">Company Size</dt>
+                    <dd className="font-mono text-slate-200 mt-0.5">
+                      {icp.companySizeMin ?? "1"} – {icp.companySizeMax ?? "∞"} employees
                     </dd>
                   </div>
                 )}
                 {icp.specialTarget && (
-                  <div>
-                    <dt className="text-muted-foreground">Special Target</dt>
-                    <dd className="text-xs leading-relaxed">{icp.specialTarget}</dd>
+                  <div className="rounded-xl border border-white/5 bg-slate-900/60 p-3">
+                    <dt className="text-slate-400 font-medium">Target Pain Point</dt>
+                    <dd className="text-xs text-slate-300 font-mono leading-relaxed mt-1">
+                      {icp.specialTarget}
+                    </dd>
                   </div>
                 )}
               </dl>
