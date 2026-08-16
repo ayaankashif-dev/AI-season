@@ -12,9 +12,6 @@
     "isolatedModules": true,
     "allowJs": true,
     "types": ["node"],
-    // baseUrl is required for tsx's runtime path resolution, not just tsc's —
-    // without it the `@/*` aliases are treated as bare package specifiers.
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     }
