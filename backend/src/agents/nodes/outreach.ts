@@ -201,7 +201,8 @@ async function runDraftPrompt(prompt: string): Promise<{
 // Persona lookup
 // ---------------------------------------------------------------------------
 
-function findPersonaForRole(
+/** Exported for whatsappOutreach.ts, which resolves personas identically. */
+export function findPersonaForRole(
   role: string | null,
   personas: { role: string; pain: string; resonates: string }[],
 ): { role: string; pain: string; resonates: string } | null {
@@ -217,7 +218,7 @@ function findPersonaForRole(
   return fuzzy ?? null;
 }
 
-function dedupeChunks<T extends { id: string }>(chunks: T[]): T[] {
+export function dedupeChunks<T extends { id: string }>(chunks: T[]): T[] {
   const seen = new Set<string>();
   return chunks.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
 }

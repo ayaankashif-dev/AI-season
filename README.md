@@ -133,21 +133,94 @@ configured, its session is used; otherwise `ADMIN_MODE=true` grants access with
 no login screen. The backend doesn't know about admin sessions at all — it
 authenticates callers by service token.
 
-## WhatsApp admin alerts (Twilio Sandbox)
+## WhatsApp setup
 
-Do this once, before you need a demo to work — a missing sandbox join looks
-identical to a config bug (Twilio's API reports success even though nothing
-arrives):
+Two interchangeable providers behind one interface
+(`src/services/whatsapp/index.ts`). `WHATSAPP_PROVIDER` pins the choice;
+leaving it empty auto-detects from whichever credentials exist, preferring
+Meta. With neither configured, sends become logged no-ops and admin alerts
+fall back to email — set `ADMIN_EMAIL` so that path works.
 
-1. From the phone that owns `ADMIN_WHATSAPP_NUMBER`, open WhatsApp and send
+Only unofficial libraries (Baileys, open-wa, venom, whatsapp-web.js) are
+deliberately unsupported. They drive a logged-in WhatsApp Web session, which
+violates WhatsApp's ToS and gets the underlying number banned — and the number
+in question is a personal account. PRD line 270 already evaluated and rejected
+them as "too fragile to demo reliably"; that assessment still holds.
+
+### Option A — Meta WhatsApp Cloud API (recommended)
+
+First-party, free tier, no Twilio account, and it runs on the existing Railway
+container with no extra dependencies.
+
+1. developers.facebook.com → Create App → type **Business** → add the
+   **WhatsApp** product. A test sender number is issued immediately; no
+   business verification.
+2. Copy the **Phone number ID** (not the phone number) →
+   `META_WHATSAPP_PHONE_NUMBER_ID`.
+3. Generate an access token → `META_WHATSAPP_ACCESS_TOKEN`. The 24-hour dev
+   token is fine for a demo; a System User token doesn't expire.
+4. Add `ADMIN_WHATSAPP_NUMBER` under **To** as a verified test recipient —
+   Meta sends it a confirmation code. Up to 5 recipients on a test number.
+5. App Settings → Basic → **App Secret** → `META_APP_SECRET`, so the inbound
+   webhook can verify `X-Hub-Signature-256`.
+6. WhatsApp → Configuration → Callback URL
+   `https://<backend>/api/webhooks/whatsapp`, verify token =
+   `WHATSAPP_VERIFY_TOKEN`, and subscribe to the **messages** field.
+
+**The constraint that bites:** Meta only delivers free-form text inside a
+24-hour window that opens when the recipient messages *you*. Send any message
+to the test number from your phone before expecting alerts. Outside the window
+the API returns error 131047 and the alert falls back to email with identical
+content.
+
+### Option B — Twilio WhatsApp Sandbox
+
+Do the join before demo day — a missing join looks identical to a config bug,
+because Twilio's API reports success even though nothing arrives:
+
+1. From the phone that owns `ADMIN_WHATSAPP_NUMBER`, send
    `join <your-sandbox-code>` to the Twilio sandbox number.
-2. Find your code at console.twilio.com → Messaging → Try it out → Send a
+2. Find the code at console.twilio.com → Messaging → Try it out → Send a
    WhatsApp message.
-3. Fill in `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`,
-   `ADMIN_WHATSAPP_NUMBER` in `backend/.env.local`.
+3. Fill in `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`.
+4. Sandbox settings → "WHEN A MESSAGE COMES IN" →
+   `https://<backend>/api/webhooks/whatsapp`.
 
-Without a completed join (or without Twilio configured at all), admin alerts
-fall back to email automatically — set `ADMIN_EMAIL` so that path also works.
+Every prospect number you message needs its own join, so in a demo the
+"prospect" is a second phone you control.
+
+## WhatsApp prospect outreach
+
+A second, separate channel from the admin alerts above: it messages the
+*prospect*, not you. It reuses the same Twilio credentials — nothing extra to
+configure for sending.
+
+**Sending.** On a lead detail page, the WhatsApp panel lists the decision-makers
+found for that lead. Contact enrichment almost never returns mobile numbers, so
+you enter one by hand (international format, e.g. `+15551234567`), then
+**Draft WhatsApp Message** → review → **Approve & Send**. Same
+grounded-claims guardrail as email, in a WhatsApp register: under ~500
+characters, one question, booking link and a `Reply STOP` line appended at send
+time. Nothing is sent without that approval click.
+
+The sandbox constraint applies to the prospect's phone too — a number that
+hasn't sent `join <code>` to the sandbox will never receive anything, even
+though Twilio reports success. For a demo, use a second phone you control.
+With no Twilio credentials at all, sends are logged instead and the panel says
+so.
+
+**Receiving.** Point the sandbox's *"WHEN A MESSAGE COMES IN"* webhook at
+`POST <backend>/api/webhooks/whatsapp` (Twilio Console → Messaging → Try it out
+→ Send a WhatsApp message → Sandbox settings). Inbound messages are matched to
+a lead by sender number, then run through the same classifier and stage mapping
+email replies use — they show up in the engagement timeline with a 📱.
+A bare `STOP` short-circuits classification and moves the lead to
+`do_not_contact`, which blocks the follow-up cron and both send paths.
+
+Requests are rejected unless `X-Twilio-Signature` validates against
+`TWILIO_AUTH_TOKEN`. With no token configured the endpoint accepts unsigned
+POSTs and logs a warning on every request — `GET /health` reports this as
+`whatsappInboundSignatureVerified: false`.
 
 ## Health checks
 
@@ -168,7 +241,8 @@ Backend (Railway):
 | `/api/icps`                          | service token | ICP CRUD                                 |
 | `/api/leads/*`                       | service token | Discovery jobs, pipeline cards, detail   |
 | `/api/qualification/*`               | service token | Research + qualification jobs            |
-| `/api/outreach/*`                    | service token | Draft, review, send                      |
+| `/api/outreach/*`                    | service token | Draft, review, send (email)              |
+| `/api/whatsapp/*`                    | service token | Prospect WhatsApp: number, draft, send   |
 | `/api/responses`                     | service token | Reply classification                     |
 | `/api/meetings/*`                    | service token | Scheduling + reminders                   |
 | `/api/follow-up/*`                   | service token | Follow-up eligibility + forced send      |
@@ -177,7 +251,7 @@ Backend (Railway):
 | `/api/cron/meeting-reminder`         | `CRON_SECRET` | 5-minute 30-min-before reminder sweep    |
 | `/api/inngest`                       | Inngest sig   | Durable job endpoint                     |
 | `/api/webhooks/email-inbound`        | provider      | Resend inbound reply webhook             |
-| `/api/webhooks/whatsapp`             | provider      | WhatsApp verification + inbound messages |
+| `/api/webhooks/whatsapp`             | Twilio sig    | WhatsApp verification + inbound messages |
 
 Frontend (Vercel):
 

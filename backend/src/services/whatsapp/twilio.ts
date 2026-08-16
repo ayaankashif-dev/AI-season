@@ -1,29 +1,33 @@
 import { env, has } from "@/lib/env";
-
-export type WhatsAppSendResult = {
-  ok: boolean;
-  mode: "sent" | "logged";
-  error?: string;
-};
+import { normalizeWhatsAppNumber, type WhatsAppSendResult } from "./types";
 
 /**
- * Sends a WhatsApp message to the admin via the Twilio Sandbox. The admin's
- * own number must have joined the sandbox once beforehand (sending
- * "join <sandbox-code>" to the Twilio sandbox number from WhatsApp) — this
- * is a one-time manual step outside the app, documented in .env.example next
- * to TWILIO_WHATSAPP_FROM/ADMIN_WHATSAPP_NUMBER. Without that join, Twilio
- * will accept the API call but the message will never arrive, which looks
- * identical to a config problem — so this function surfaces Twilio's error
- * body verbatim rather than swallowing it.
+ * Sends a WhatsApp message through the Twilio Sandbox.
+ *
+ * Sandbox constraint that matters for every caller: the destination number
+ * must have joined the sandbox once beforehand (sending "join <sandbox-code>"
+ * to the Twilio sandbox number from WhatsApp). Without that join Twilio
+ * accepts the API call and the message never arrives — indistinguishable from
+ * a config problem — so Twilio's error body is surfaced verbatim rather than
+ * swallowed.
  *
  * Degrades to a logged no-op (ok:true, mode:'logged') when Twilio isn't
- * configured, so callers can fall back to email without treating "not
- * configured" as a hard failure.
+ * configured, so callers can treat "not configured" as a soft outcome rather
+ * than a failure.
  */
-export async function sendAdminWhatsApp(body: string): Promise<WhatsAppSendResult> {
-  if (!has.twilio() || !env.ADMIN_WHATSAPP_NUMBER) {
+export async function sendWhatsAppViaTwilio(opts: {
+  to: string;
+  body: string;
+}): Promise<WhatsAppSendResult> {
+  const to = normalizeWhatsAppNumber(opts.to);
+  if (!to) {
+    return { ok: false, mode: "sent", error: `Invalid WhatsApp number: ${opts.to}` };
+  }
+
+  if (!has.twilio()) {
     console.info("[whatsapp:twilio] Not configured — logging instead of sending", {
-      bodyPreview: body.slice(0, 120),
+      to,
+      bodyPreview: opts.body.slice(0, 120),
     });
     return { ok: true, mode: "logged" };
   }
@@ -36,8 +40,8 @@ export async function sendAdminWhatsApp(body: string): Promise<WhatsAppSendResul
 
     const form = new URLSearchParams({
       From: env.TWILIO_WHATSAPP_FROM || "whatsapp:+14155238886",
-      To: env.ADMIN_WHATSAPP_NUMBER,
-      Body: body,
+      To: to,
+      Body: opts.body,
     });
 
     const response = await fetch(url, {
@@ -54,7 +58,8 @@ export async function sendAdminWhatsApp(body: string): Promise<WhatsAppSendResul
       throw new Error(`Twilio API returned ${response.status}: ${errBody}`);
     }
 
-    return { ok: true, mode: "sent" };
+    const payload = (await response.json().catch(() => ({}))) as { sid?: string };
+    return { ok: true, mode: "sent", sid: payload.sid };
   } catch (error) {
     console.error("[whatsapp:twilio] Send failed:", error);
     return {
@@ -63,4 +68,22 @@ export async function sendAdminWhatsApp(body: string): Promise<WhatsAppSendResul
       error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+/**
+ * Twilio's inbound webhook is form-encoded with `From` / `Body` at the top
+ * level — flat, unlike Meta's nested envelope. Returned in the same shape as
+ * parseMetaInbound so the webhook route can stay provider-agnostic.
+ */
+export function parseTwilioInbound(
+  payload: unknown,
+): { from: string; text: string } | null {
+  if (!payload || typeof payload !== "object") return null;
+
+  const body = payload as Record<string, unknown>;
+  const from = typeof body.From === "string" ? body.From : null;
+  const text = typeof body.Body === "string" ? body.Body.trim() : "";
+
+  if (!from || text.length === 0) return null;
+  return { from, text };
 }

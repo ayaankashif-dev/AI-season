@@ -1,3 +1,13 @@
+# Dependencies allowed to run install scripts. pnpm 10+ FAILS the install with
+# ERR_PNPM_IGNORED_BUILDS rather than skipping them quietly.
+#
+# Both spellings are listed on purpose: pnpm 9/10 read `onlyBuiltDependencies`,
+# pnpm 11 reads `allowBuilds`. Whichever version Vercel ships, one of them
+# applies and the other is ignored without a warning.
+onlyBuiltDependencies:
+  - sharp
+  - unrs-resolver
+
 allowBuilds:
   sharp: true
   unrs-resolver: true

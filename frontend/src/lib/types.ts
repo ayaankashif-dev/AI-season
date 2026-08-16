@@ -100,6 +100,8 @@ export type Contact = {
   fullName: string | null;
   role: string | null;
   email: string | null;
+  /** Normalized `whatsapp:+E164`, or null when no number is known. */
+  whatsappNumber: string | null;
   relevanceRank: number | null;
   source: string | null;
   createdAt: string | null;
@@ -123,6 +125,26 @@ export type OutreachEmailWithContact = OutreachEmail & {
   contactRole: string | null;
   contactEmail: string | null;
   contactSource: string | null;
+};
+
+/** Outbound only — inbound WhatsApp replies arrive as LeadResponse rows. */
+export type WhatsAppMessage = {
+  id: string;
+  leadId: string;
+  contactId: string;
+  sequenceNumber: number;
+  body: string;
+  toNumber: string;
+  evidenceChunkIds: unknown;
+  meetingLink: string | null;
+  providerSid: string | null;
+  sentAt: string | null;
+  createdAt: string | null;
+};
+
+export type WhatsAppMessageWithContact = WhatsAppMessage & {
+  contactName: string | null;
+  contactRole: string | null;
 };
 
 export type LeadResponse = {

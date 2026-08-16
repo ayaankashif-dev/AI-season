@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { asyncRoute } from "@/http/middleware";
 import { db } from "@/services/db";
 import { env, has } from "@/lib/env";
+import { activeWhatsAppProvider } from "@/services/whatsapp";
 
 export const healthRouter = Router();
 
@@ -39,9 +40,20 @@ healthRouter.get(
         hunter: has.hunter(),
         resend: has.resend(),
         twilio: has.twilio(),
-        // Can't verify the sandbox "join" step from the server — only that the
-        // number is configured. Send a real test alert to confirm delivery.
+        metaWhatsApp: has.metaWhatsApp(),
+        // Which provider sends: "meta", "twilio", or "none" (logged no-op).
+        whatsappProvider: activeWhatsAppProvider(),
+        // Can't verify from the server that the recipient is reachable — only
+        // that a number is configured. Meta additionally requires the number
+        // to be a registered test recipient AND the 24h window to be open;
+        // Twilio requires the sandbox join. Send a real test alert to confirm.
         adminWhatsAppNumberConfigured: Boolean(process.env.ADMIN_WHATSAPP_NUMBER),
+        // False means the public inbound WhatsApp webhook accepts unsigned
+        // POSTs — see lib/meta-signature.ts and lib/twilio-signature.ts.
+        whatsappInboundSignatureVerified:
+          activeWhatsAppProvider() === "twilio"
+            ? Boolean(process.env.TWILIO_AUTH_TOKEN)
+            : Boolean(process.env.META_APP_SECRET),
         calcom: has.calcom(),
       },
       auth: {

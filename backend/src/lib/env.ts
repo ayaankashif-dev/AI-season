@@ -71,10 +71,27 @@ export const env = {
   RESEND_INBOUND_WEBHOOK_SECRET: optional("RESEND_INBOUND_WEBHOOK_SECRET"),
   FROM_EMAIL: optional("FROM_EMAIL", "sales@nexaflow.ai"),
 
+  /**
+   * Pins the WhatsApp provider: "meta" | "twilio". Empty auto-detects from
+   * whichever credentials are present, preferring Meta.
+   */
+  WHATSAPP_PROVIDER: optional("WHATSAPP_PROVIDER"),
+
+  // Meta WhatsApp Cloud API (first-party; no sandbox join, no Twilio account).
+  META_WHATSAPP_PHONE_NUMBER_ID: optional("META_WHATSAPP_PHONE_NUMBER_ID"),
+  META_WHATSAPP_ACCESS_TOKEN: optional("META_WHATSAPP_ACCESS_TOKEN"),
+  /** Signs inbound webhooks (X-Hub-Signature-256) — see lib/meta-signature.ts. */
+  META_APP_SECRET: optional("META_APP_SECRET"),
+
   TWILIO_ACCOUNT_SID: optional("TWILIO_ACCOUNT_SID"),
   TWILIO_AUTH_TOKEN: optional("TWILIO_AUTH_TOKEN"),
   TWILIO_WHATSAPP_FROM: optional("TWILIO_WHATSAPP_FROM"),
   ADMIN_WHATSAPP_NUMBER: optional("ADMIN_WHATSAPP_NUMBER"),
+  /**
+   * Only needed when the URL Twilio signs differs from what the proxy headers
+   * reconstruct — see lib/twilio-signature.ts.
+   */
+  TWILIO_WEBHOOK_URL: optional("TWILIO_WEBHOOK_URL"),
 
   CAL_COM_API_KEY: optional("CAL_COM_API_KEY"),
   CAL_COM_EVENT_TYPE_ID: optional("CAL_COM_EVENT_TYPE_ID"),
@@ -99,6 +116,18 @@ export const has = {
   resend: () => Boolean(process.env.RESEND_API_KEY),
   twilio: () =>
     Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN),
+  metaWhatsApp: () =>
+    Boolean(
+      process.env.META_WHATSAPP_PHONE_NUMBER_ID &&
+        process.env.META_WHATSAPP_ACCESS_TOKEN,
+    ),
+  /** True when either WhatsApp provider can actually send. */
+  whatsapp: () =>
+    Boolean(
+      (process.env.META_WHATSAPP_PHONE_NUMBER_ID &&
+        process.env.META_WHATSAPP_ACCESS_TOKEN) ||
+        (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN),
+    ),
   calcom: () => Boolean(process.env.CAL_COM_API_KEY),
   apollo: () => Boolean(process.env.APOLLO_API_KEY),
   hunter: () => Boolean(process.env.HUNTER_API_KEY),

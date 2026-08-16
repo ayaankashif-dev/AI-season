@@ -141,6 +141,11 @@ export const contacts = pgTable("contacts", {
   fullName: text("full_name"),
   role: text("role"), // 'CEO' | 'CTO' | 'Head of Support' etc.
   email: text("email"),
+  // E.164 with the 'whatsapp:' prefix Twilio expects (whatsapp:+15551234567).
+  // Nullable and rarely auto-populated: enrichment returns emails far more
+  // reliably than mobile numbers, so this is usually filled in by hand from
+  // the lead UI before a WhatsApp send.
+  whatsappNumber: text("whatsapp_number"),
   relevanceRank: integer("relevance_rank"), // 1 = most relevant to matched service
   source: varchar("source", { length: 20 }).default("inferred"), // 'enriched' | 'inferred'
   createdAt: timestamp("created_at").defaultNow(),
@@ -160,6 +165,33 @@ export const outreachEmails = pgTable("outreach_emails", {
   body: text("body").notNull(),
   evidenceChunkIds: jsonb("evidence_chunk_ids"), // citations grounding the email
   meetingLink: text("meeting_link"),
+  sentAt: timestamp("sent_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+/**
+ * Outbound prospect-facing WhatsApp messages. Deliberately outbound-only —
+ * inbound replies land in `responses` with channel='whatsapp', the same row
+ * shape email replies use, so classification and the engagement timeline stay
+ * on one code path regardless of channel.
+ *
+ * Mirrors outreach_emails (draft row written with sentAt NULL, stamped on
+ * approval) so the review-before-send flow is identical across channels.
+ */
+export const whatsappMessages = pgTable("whatsapp_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  leadId: uuid("lead_id")
+    .references(() => leads.id)
+    .notNull(),
+  contactId: uuid("contact_id")
+    .references(() => contacts.id)
+    .notNull(),
+  sequenceNumber: integer("sequence_number").notNull(),
+  body: text("body").notNull(),
+  toNumber: text("to_number").notNull(),
+  evidenceChunkIds: jsonb("evidence_chunk_ids"), // citations grounding the message
+  meetingLink: text("meeting_link"),
+  providerSid: text("provider_sid"), // Twilio message SID, null in logged/degraded mode
   sentAt: timestamp("sent_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -225,6 +257,7 @@ export type Icp = typeof icps.$inferSelect;
 export type Contact = typeof contacts.$inferSelect;
 export type ResearchEvidence = typeof researchEvidence.$inferSelect;
 export type OutreachEmail = typeof outreachEmails.$inferSelect;
+export type WhatsAppMessage = typeof whatsappMessages.$inferSelect;
 export type LeadResponse = typeof responses.$inferSelect;
 export type Meeting = typeof meetings.$inferSelect;
 export type MemoryEvent = typeof longTermMemory.$inferSelect;

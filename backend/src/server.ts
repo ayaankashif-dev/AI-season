@@ -19,6 +19,7 @@ import { outreachRouter } from "@/routes/outreach.routes";
 import { qualificationRouter } from "@/routes/qualification.routes";
 import { responsesRouter } from "@/routes/responses.routes";
 import { webhooksRouter } from "@/routes/webhooks.routes";
+import { whatsappRouter } from "@/routes/whatsapp.routes";
 
 export function createServer() {
   const app = express();
@@ -44,7 +45,17 @@ export function createServer() {
   // 30MB: the PDF ceiling is 25MB and multipart framing adds overhead. The
   // Inngest handler is mounted before this so it can verify raw signatures.
   app.use("/api/inngest", serveInngest({ client: inngest, functions }));
-  app.use(express.json({ limit: "30mb" }));
+  app.use(
+    express.json({
+      limit: "30mb",
+      // Meta signs the RAW bytes of the webhook body; JSON re-serialized from
+      // the parsed object won't match. Stash the buffer so
+      // lib/meta-signature.ts can verify against exactly what arrived.
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    }),
+  );
   app.use(express.urlencoded({ extended: true, limit: "30mb" }));
 
   // --- Unauthenticated: healthchecks, third-party callers, schedulers ------
@@ -61,6 +72,7 @@ export function createServer() {
   app.use("/api/leads", requireServiceToken, leadsRouter);
   app.use("/api/qualification", requireServiceToken, qualificationRouter);
   app.use("/api/outreach", requireServiceToken, outreachRouter);
+  app.use("/api/whatsapp", requireServiceToken, whatsappRouter);
   app.use("/api/responses", requireServiceToken, responsesRouter);
   app.use("/api/meetings", requireServiceToken, meetingsRouter);
   app.use("/api/follow-up", requireServiceToken, followUpRouter);

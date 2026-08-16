@@ -6,7 +6,9 @@ const EVENT_META: Record<string, { icon: string; label: string }> = {
   service_matched: { icon: "🧩", label: "Service matched" },
   contacts_found: { icon: "👥", label: "Decision-makers identified" },
   email_sent: { icon: "✉️", label: "Email sent" },
+  whatsapp_sent: { icon: "📱", label: "WhatsApp sent" },
   reply: { icon: "💬", label: "Reply received" },
+  opted_out: { icon: "🚫", label: "Opted out" },
   meeting_scheduled: { icon: "📅", label: "Meeting scheduled" },
   reminder_sent: { icon: "⏰", label: "Reminder sent" },
 };
@@ -27,8 +29,12 @@ function summarize(event: MemoryEvent): string {
       return `${payload.count ?? "?"} contact(s) — ${Array.isArray(payload.roles) ? payload.roles.join(", ") : ""}`;
     case "email_sent":
       return `#${payload.sequenceNumber ?? "?"} "${payload.subject ?? ""}" (${payload.mode ?? "sent"})`;
+    case "whatsapp_sent":
+      return `#${payload.sequenceNumber ?? "?"} to ${String(payload.toNumber ?? "").replace(/^whatsapp:/, "")} (${payload.mode ?? "sent"})`;
     case "reply":
       return `Classified as ${payload.category ?? "unknown"}${payload.stageChangedTo ? ` → moved to ${payload.stageChangedTo}` : ""}`;
+    case "opted_out":
+      return `STOP received via ${payload.channel ?? "unknown"} — moved to do_not_contact`;
     case "meeting_scheduled":
       return payload.scheduledAt
         ? new Date(String(payload.scheduledAt)).toLocaleString()

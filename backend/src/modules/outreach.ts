@@ -114,6 +114,13 @@ export async function approveAndSendOutreach(input: {
     if (!email) return { ok: false, error: "Draft not found" };
     if (email.sentAt) return { ok: false, error: "This email was already sent" };
 
+    // An opt-out is channel-wide, not per-channel — a prospect who replied
+    // STOP on WhatsApp must not then receive email.
+    const [lead] = await db.select().from(leads).where(eq(leads.id, input.leadId)).limit(1);
+    if (lead?.stage === "do_not_contact") {
+      return { ok: false, error: "This lead opted out — no further outreach allowed" };
+    }
+
     const [contact] = await db
       .select()
       .from(contacts)

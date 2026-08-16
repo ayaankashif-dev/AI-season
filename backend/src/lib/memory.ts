@@ -14,7 +14,9 @@ export type MemoryEventType =
   | "service_matched"
   | "contacts_found"
   | "email_sent"
+  | "whatsapp_sent"
   | "reply"
+  | "opted_out"
   | "meeting_scheduled"
   | "reminder_sent";
 

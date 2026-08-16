@@ -9,6 +9,7 @@ import type {
   MeetingWithContact,
   MemoryEvent,
   OutreachEmailWithContact,
+  WhatsAppMessageWithContact,
 } from "@/lib/types";
 import type { KanbanCard } from "@/components/pipeline/KanbanBoard";
 
@@ -41,6 +42,14 @@ export function getOutreachEmailsForLead(
 ): Promise<OutreachEmailWithContact[]> {
   return apiGet<OutreachEmailWithContact[]>(
     `api/outreach/lead/${encodeURIComponent(leadId)}`,
+  );
+}
+
+export function getWhatsAppMessagesForLead(
+  leadId: string,
+): Promise<WhatsAppMessageWithContact[]> {
+  return apiGet<WhatsAppMessageWithContact[]>(
+    `api/whatsapp/lead/${encodeURIComponent(leadId)}`,
   );
 }
 

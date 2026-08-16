@@ -1,0 +1,21 @@
+# node_modules MUST be excluded: the Dockerfile installs Linux dependencies
+# first, and a `COPY . .` that dragged in the host's tree would overwrite them
+# with host-platform binaries (esbuild in particular) that can't run in the
+# container.
+node_modules
+.pnpm-store
+
+# Secrets must never be baked into an image layer — Railway injects env vars at
+# runtime instead.
+.env
+.env.local
+.env*.local
+
+dist
+build
+*.tsbuildinfo
+*.log
+.git
+.gitignore
+Dockerfile
+.dockerignore

@@ -1,5 +1,22 @@
+# Dependencies allowed to run install scripts. pnpm 10+ FAILS the install with
+# ERR_PNPM_IGNORED_BUILDS rather than skipping them quietly, so this file must
+# be present wherever `pnpm install` runs — including inside the Docker build
+# context (see Dockerfile).
+#
+# esbuild matters at runtime, not just build time: tsx shells out to it, and a
+# skipped postinstall leaves no platform binary for `pnpm start` to use.
+#
+# Both spellings are listed on purpose: pnpm 9/10 read `onlyBuiltDependencies`,
+# pnpm 11 reads `allowBuilds`. Whichever version the platform ships, one of
+# them applies and the other is ignored without a warning.
+onlyBuiltDependencies:
+  - esbuild
+  - protobufjs
+  - unrs-resolver
+  - "@google/genai"
+
 allowBuilds:
   esbuild: true
   protobufjs: true
   unrs-resolver: true
-  '@google/genai': true
+  "@google/genai": true

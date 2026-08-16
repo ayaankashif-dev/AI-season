@@ -1,17 +1,24 @@
-# Optional: Railway's Nixpacks builder handles this project without a
-# Dockerfile (see railway.json). Keep this for local `docker run` parity or if
-# you switch the service's builder to Dockerfile.
 FROM node:22-slim
 
 ENV NODE_ENV=production
-ENV PNPM_HOME=/usr/local/bin
+# A real directory, not /usr/local/bin — PNPM_HOME is where pnpm puts its
+# content-addressable store and shims, and pointing it at a bin directory
+# scatters store/v11 into the PATH.
+ENV PNPM_HOME=/pnpm
+ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml* ./
-RUN pnpm install --prod --no-frozen-lockfile
+# pnpm-workspace.yaml carries the allowBuilds/onlyBuiltDependencies settings and
+# MUST be copied before the install. Without it, pnpm 10+ aborts with
+# ERR_PNPM_IGNORED_BUILDS instead of quietly skipping the scripts — and even if
+# it didn't, a skipped esbuild postinstall leaves no platform binary for tsx to
+# use at runtime.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --prod --frozen-lockfile
 
+# .dockerignore excludes node_modules, so this cannot clobber the install above.
 COPY . .
 
 # Railway injects PORT; 8080 matches the local default in src/lib/env.ts.

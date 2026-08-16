@@ -6,8 +6,10 @@ import {
   getOutreachEmailsForLead,
   getResponsesForLead,
   getTimelineForLead,
+  getWhatsAppMessagesForLead,
 } from "@/lib/api/server";
 import { OutreachPanel } from "@/components/leads/OutreachPanel";
+import { WhatsAppPanel } from "@/components/leads/WhatsAppPanel";
 import { EngagementPanel } from "@/components/leads/EngagementPanel";
 import { MeetingPanel } from "@/components/leads/MeetingPanel";
 import { Timeline } from "@/components/leads/Timeline";
@@ -43,6 +45,7 @@ export default async function LeadDetailPage({
 
   const { lead, evidence, contacts, icp } = data;
   const outreachEmails = await getOutreachEmailsForLead(lead.id);
+  const whatsappMessages = await getWhatsAppMessagesForLead(lead.id);
   const leadResponses = await getResponsesForLead(lead.id);
   const meeting = await getMeetingForLead(lead.id);
   const timelineEvents = await getTimelineForLead(lead.id);
@@ -213,6 +216,14 @@ export default async function LeadDetailPage({
           <OutreachPanel
             leadId={lead.id}
             initialEmails={outreachEmails}
+            canDraft={Boolean(lead.matchedServiceId) && contacts.length > 0}
+          />
+
+          {/* Prospect-facing WhatsApp: number entry, draft, review and send */}
+          <WhatsAppPanel
+            leadId={lead.id}
+            initialMessages={whatsappMessages}
+            contacts={contacts}
             canDraft={Boolean(lead.matchedServiceId) && contacts.length > 0}
           />
 

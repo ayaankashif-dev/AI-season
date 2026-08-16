@@ -12,6 +12,7 @@ import type {
   QualificationJobStatus,
   ResponseCategory,
   RetrievedChunk,
+  WhatsAppMessage,
 } from "@/lib/types";
 import type { KanbanCard } from "@/components/pipeline/KanbanBoard";
 
@@ -116,6 +117,32 @@ export function approveAndSendOutreach(input: {
   emailId: string;
 }): Promise<ActionResult<{ mode: "sent" | "logged" }>> {
   return browserAction<{ mode: "sent" | "logged" }>("/outreach/send", input);
+}
+
+// --- WhatsApp (prospect-facing) ---------------------------------------------
+
+export function draftWhatsAppForLead(input: {
+  leadId: string;
+  contactId?: string;
+}): Promise<ActionResult<{ message: WhatsAppMessage; contact: Contact }>> {
+  return browserAction<{ message: WhatsAppMessage; contact: Contact }>(
+    "/whatsapp/draft",
+    input,
+  );
+}
+
+export function approveAndSendWhatsApp(input: {
+  leadId: string;
+  messageId: string;
+}): Promise<ActionResult<{ mode: "sent" | "logged" }>> {
+  return browserAction<{ mode: "sent" | "logged" }>("/whatsapp/send", input);
+}
+
+export function setContactWhatsAppNumber(input: {
+  contactId: string;
+  whatsappNumber: string;
+}): Promise<ActionResult<{ contact: Contact }>> {
+  return browserAction<{ contact: Contact }>("/whatsapp/contact-number", input);
 }
 
 // --- Responses + follow-up --------------------------------------------------

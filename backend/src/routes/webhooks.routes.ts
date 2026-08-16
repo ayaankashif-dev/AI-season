@@ -2,6 +2,14 @@ import { Router } from "express";
 import { asyncRoute } from "@/http/middleware";
 import { extractLeadIdFromAddress } from "@/lib/reply-routing";
 import { ingestInboundResponse } from "@/modules/responses";
+import {
+  findLeadIdByWhatsAppNumber,
+  isOptOutMessage,
+  markLeadOptedOut,
+} from "@/modules/whatsapp";
+import { verifyTwilioSignature } from "@/lib/twilio-signature";
+import { verifyMetaSignature } from "@/lib/meta-signature";
+import { activeWhatsAppProvider, parseInboundWhatsApp } from "@/services/whatsapp";
 
 export const webhooksRouter = Router();
 
@@ -62,8 +70,9 @@ webhooksRouter.get("/email-inbound", (_req, res) => {
 
 /**
  * WhatsApp webhook. GET performs the Meta Cloud API verification handshake
- * (echo hub.challenge); POST receives inbound messages. Handling lands with
- * the prospect-facing bot in the extras block.
+ * (echo hub.challenge) — kept even though inbound handling is Twilio-shaped,
+ * because the verify endpoint is what Meta registration needs and costs
+ * nothing to leave in place.
  */
 webhooksRouter.get("/whatsapp", (req, res) => {
   const mode = req.query["hub.mode"];
@@ -84,19 +93,89 @@ webhooksRouter.get("/whatsapp", (req, res) => {
   res.json({ ok: true, endpoint: "whatsapp" });
 });
 
-webhooksRouter.post("/whatsapp", (req, res) => {
-  try {
-    const payload = JSON.stringify(req.body ?? {});
-    console.info("[webhook:whatsapp] received", {
-      bytes: payload.length,
-      at: new Date().toISOString(),
-    });
-  } catch (error) {
-    console.error("[webhook:whatsapp] failed to read body", error);
-  }
+/**
+ * Inbound WhatsApp messages from Twilio (form-encoded: From, Body, MessageSid).
+ *
+ * A sender is matched to a lead by looking their number up against
+ * contacts.whatsapp_number — both sides are stored in the same normalized
+ * `whatsapp:+E164` form, so this is a plain equality lookup. An unmatched
+ * sender is logged and dropped: inbound messages from strangers are normal on
+ * a public endpoint, not an error.
+ *
+ * STOP is handled before classification. Sending an opt-out through the LLM
+ * classifier would burn a call and risk mislabelling the one message that must
+ * never be misread.
+ *
+ * Always replies 200 with empty TwiML — Twilio retries non-2xx and will
+ * eventually disable the endpoint, and any TwiML body would be delivered to
+ * the prospect as an unreviewed auto-reply.
+ */
+webhooksRouter.post(
+  "/whatsapp",
+  asyncRoute(async (req, res) => {
+    const respond = () => res.type("text/xml").send("<Response></Response>");
 
-  res.json({ ok: true, handled: false });
-});
+    try {
+      // Each provider signs differently: Twilio HMAC-SHA1s the public URL plus
+      // sorted form fields, Meta HMAC-SHA256s the raw JSON body.
+      const provider = activeWhatsAppProvider();
+      const signature =
+        provider === "twilio" ? verifyTwilioSignature(req) : verifyMetaSignature(req);
+      if (!signature.ok) {
+        console.warn(`[webhook:whatsapp] rejected (${provider}) — `, signature.reason);
+        res.status(403).type("text/xml").send("<Response></Response>");
+        return;
+      }
+
+      // Meta also delivers status-only callbacks (sent/delivered/read) to this
+      // same endpoint; those carry no message and parse to null, which is an
+      // ordinary event here rather than a malformed request.
+      const inbound = parseInboundWhatsApp(req.body);
+
+      if (!inbound) {
+        console.info("[webhook:whatsapp] no actionable message in payload", {
+          provider,
+          at: new Date().toISOString(),
+        });
+        respond();
+        return;
+      }
+
+      const { from, text: rawText } = inbound;
+
+      const leadId = await findLeadIdByWhatsAppNumber(from);
+      if (!leadId) {
+        console.info("[webhook:whatsapp] inbound from an unknown number — ignoring", {
+          at: new Date().toISOString(),
+        });
+        respond();
+        return;
+      }
+
+      if (isOptOutMessage(rawText)) {
+        await markLeadOptedOut(leadId);
+        console.info("[webhook:whatsapp] opt-out honored", { leadId });
+        respond();
+        return;
+      }
+
+      // Same path email replies take — classification, stage mapping and the
+      // engagement timeline are channel-agnostic by design.
+      const result = await ingestInboundResponse({
+        leadId,
+        rawText,
+        channel: "whatsapp",
+      });
+      if (!result.ok) {
+        console.error("[webhook:whatsapp] classification failed", result.error);
+      }
+    } catch (error) {
+      console.error("[webhook:whatsapp] failed to process", error);
+    }
+
+    respond();
+  }),
+);
 
 function collectRecipientAddresses(payload: unknown): string[] {
   if (!payload || typeof payload !== "object") return [];
