@@ -23,7 +23,7 @@ frontend/    Next.js 14 App Router     →  deploys to Vercel
 Browser ──► Vercel (frontend)                    Railway (backend)
               ├─ RSC pages ─────── Bearer ─────► /api/* ──► Postgres
               ├─ /api/backend/*  (session-gated proxy)     Gemini / Pinecone
-              └─ /api/cron/*     (Vercel Cron ─► backend)  Resend / Twilio / Cal.com
+                                                            Resend / Twilio / Cal.com
 ```
 
 Everything that holds a secret or touches a third party lives in `backend/`.
@@ -70,9 +70,12 @@ token (`INTERNAL_API_TOKEN`) that must be identical on both sides.
   same-origin proxy at `/api/backend/*`. That route checks the admin session
   first, then forwards with the token — so the token never reaches the browser
   and the proxy isn't an open relay.
-- **Vercel Cron** can only call paths on its own deployment, so `/api/cron/*`
-  on the frontend verifies `CRON_SECRET` and forwards the tick to the backend,
-  which dispatches the durable Inngest function.
+- **Scheduled sweeps** (hourly follow-up, 5-minute meeting reminder) run on
+  Inngest's own cron scheduler, registered directly on the backend's Inngest
+  functions — not Vercel Cron. Vercel Hobby caps cron at once/day, too coarse
+  for a 5-minute reminder sweep, and Inngest's scheduler isn't tied to either
+  deployment's plan tier. `/api/cron/*` on the backend still exists as a
+  manual/on-demand trigger, gated by `CRON_SECRET`.
 
 Because responses cross a JSON boundary, every timestamp arrives as an ISO
 **string**, not a `Date`. `frontend/src/lib/types.ts` reflects that and is
@@ -336,9 +339,9 @@ Backend (Railway):
 | `/api/meetings/*`                    | service token | Scheduling + reminders                   |
 | `/api/follow-up/*`                   | service token | Follow-up eligibility + forced send      |
 | `/api/memory/timeline/:leadId`       | service token | Long-term memory event log               |
-| `/api/cron/follow-up`                | `CRON_SECRET` | Hourly 3-day-silence follow-up sweep     |
-| `/api/cron/meeting-reminder`         | `CRON_SECRET` | 5-minute 30-min-before reminder sweep    |
-| `/api/inngest`                       | Inngest sig   | Durable job endpoint                     |
+| `/api/cron/follow-up`                | `CRON_SECRET` | Manual/on-demand trigger for the sweep below |
+| `/api/cron/meeting-reminder`         | `CRON_SECRET` | Manual/on-demand trigger for the sweep below |
+| `/api/inngest`                       | Inngest sig   | Durable job endpoint — also runs the hourly follow-up and 5-minute meeting-reminder crons on Inngest's own scheduler |
 | `/api/webhooks/email-inbound`        | provider      | Resend inbound reply webhook             |
 | `/api/webhooks/whatsapp`             | provider sig  | WhatsApp verification + inbound messages |
 
@@ -351,11 +354,7 @@ Frontend (Vercel):
 | `/icp`                       | ICP form → lead discovery trigger                |
 | `/leads/[id]`                | Lead detail: timeline, outreach, meeting         |
 | `/api/backend/*`             | Session-gated proxy to the backend               |
-| `/api/cron/*`                | Vercel Cron entry points, forwarded to backend   |
 | `/api/health`                | Deploy smoke test                                |
-
-Cron endpoints stay open when `CRON_SECRET` is unset, so local dev never blocks
-on config.
 
 ## Deployment
 

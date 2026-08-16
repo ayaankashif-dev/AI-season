@@ -20,9 +20,6 @@ export const env = {
   /** Shared secret sent to the backend as `Authorization: Bearer <token>`. */
   INTERNAL_API_TOKEN: optional("INTERNAL_API_TOKEN"),
 
-  /** Forwarded to the backend's /api/cron/* endpoints by the Vercel Cron proxy. */
-  CRON_SECRET: optional("CRON_SECRET"),
-
   // Supabase Auth (optional — falls back to ADMIN_MODE when unset). These stay
   // on the frontend: the session lives in the browser's cookies, not in the
   // backend, which authenticates by service token instead.
