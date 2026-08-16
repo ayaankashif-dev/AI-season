@@ -245,7 +245,7 @@ export default function HomePage() {
               </div>
               <h3 className="text-base font-bold text-white">30-Min Pre-Meeting Briefing</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                When a prospect books, the admin receives a WhatsApp message 30 minutes prior containing the prospect's pain point, recommended service, and talking points.
+                When a prospect books, the admin receives a WhatsApp message 30 minutes prior containing the prospect&apos;s pain point, recommended service, and talking points.
               </p>
             </div>
           </div>
